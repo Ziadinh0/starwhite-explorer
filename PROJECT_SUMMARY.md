@@ -263,11 +263,19 @@ Les échanges avec les joueurs passent par l'outil, et non plus par WhatsApp per
 - **Contact.html** : les QR codes WhatsApp et le conseil WhatsApp sont retirés et remplacés par trois liens vers les écrans groupes. Le bloc SocialRoom reste en place.
 - **Chemin Firebase** : \`messages/<groupe>/<id>\` = \`{ texte, ts }\`.
 
-**Limites actuelles** : sens unique (meneur vers groupes). Les joueurs ne peuvent pas répondre depuis l'outil. Pas de notification sonore. Les messages ne sont pas archivés hors de la base (pas encore de main courante).
+**Fonctionnement bidirectionnel** :
+- Les joueurs écrivent depuis leur écran groupe (zone « Votre réponse à l'animateur », nom facultatif mémorisé sur le poste).
+- Les réponses sont stockées dans `reponses/<groupe>/<id>` = `{ texte, ts, auteur }`.
+- Le meneur les voit dans `control.html`, section « Réponses des groupes ».
+- Sur l'écran groupe, les messages du meneur et les réponses du groupe s'affichent dans un fil chronologique.
+
+**Pop-up sur la carte** (`notifications.js`, sans son) : la page `StarwhiteExplorer.html` affiche un pop-up dès qu'un message du meneur arrive et n'a pas encore été lu, avec un lien vers l'écran du groupe. `StarwhiteExplorer.html?c=decision` limite le pop-up à un seul groupe. Un message est marqué lu quand le groupe ouvre son écran (`lastSeen_<groupe>` dans localStorage, par poste).
+
+**Limites actuelles** : pas d'archivage hors de la base (la main courante viendra plus tard). Pas de notification sur le poste du meneur autre que la liste.
 
 **À vérifier avant l'exercice** : les règles Firebase doivent autoriser la lecture de \`messages\` aux joueurs et l'écriture à l'animateur.
 
 ### Prochaines étapes
-- [ ] Réponse des joueurs vers le meneur (fil bidirectionnel)
+- [x] Réponse des joueurs vers le meneur (fil bidirectionnel)
 - [ ] Main courante partagée (plus tard)
 - [ ] Retirer ou protéger le mot de passe SocialRoom présent dans \`Contact.html\` (le dépôt est public)

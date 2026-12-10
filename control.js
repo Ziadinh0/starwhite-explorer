@@ -566,3 +566,43 @@ function startGroupHistory() {
 }
 
 document.addEventListener("DOMContentLoaded", startGroupHistory);
+
+// ===== Réponses des groupes (joueurs -> meneur) =====
+// Chemin Firebase : reponses/<categorie>/<push-id> = { texte, ts, auteur }
+function startGroupReplies() {
+    if (typeof db === "undefined") return;
+    var zone = document.getElementById("repHistory");
+    if (!zone) return;
+    var parGroupe = {};
+
+    function rendre() {
+        var entrees = [];
+        Object.keys(parGroupe).forEach(function (cat) {
+            parGroupe[cat].forEach(function (e) { entrees.push(e); });
+        });
+        entrees.sort(function (a, b) { return b.ts - a.ts; });
+        zone.innerHTML = "";
+        if (entrees.length === 0) { zone.textContent = "Aucune réponse pour le moment."; return; }
+        entrees.slice(0, 50).forEach(function (e) {
+            var ligne = document.createElement("div");
+            ligne.style.cssText = "margin-bottom: 8px; padding: 6px 8px; background: rgba(30,58,138,0.35); border-radius: 6px;";
+            var qui = e.auteur ? e.auteur : "Groupe";
+            ligne.textContent = "[" + new Date(e.ts).toLocaleTimeString("fr-FR") + "] " + GROUPES_LABELS[e.cat] + " · " + qui + " : " + e.texte;
+            zone.appendChild(ligne);
+        });
+    }
+
+    Object.keys(GROUPES_LABELS).forEach(function (cat) {
+        db.ref("reponses/" + cat).limitToLast(50).on("value", function (snapshot) {
+            var liste = [];
+            snapshot.forEach(function (child) {
+                var v = child.val();
+                if (v && v.texte) liste.push({ cat: cat, texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "" });
+            });
+            parGroupe[cat] = liste;
+            rendre();
+        });
+    });
+}
+
+document.addEventListener("DOMContentLoaded", startGroupReplies);
