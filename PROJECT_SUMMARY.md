@@ -1,1078 +1,273 @@
-# Starwhite Explorer - Récapitulatif Complet du Projet
+# Starwhite Explorer - Récapitulatif du projet
 
-**Date de création**: 19 Mars 2026  
-**Status**: En développement actif  
-**Dernière mise à jour**: Phase 11 - Système Cyber et Optimisations (26 Mars 2026)
-
----
-
-## 📋 Table des Matières
-1. [Vue d'ensemble du projet](#vue-densemble)
-2. [Architecture technique](#architecture-technique)
-3. [Structure des fichiers](#structure-des-fichiers)
-4. [Composants principaux](#composants-principaux)
-5. [Phases de développement](#phases-de-développement)
-6. [Historique des modifications](#historique-des-modifications)
-7. [Configuration et constantes](#configuration-et-constantes)
-8. [Authentification et synchronisation](#synchronisation-des-données)
-9. [Prochaines étapes](#prochaines-étapes)
+**Création** : 19 mars 2026
+**Dernière mise à jour** : 10 décembre 2026, d'après l'état réel du code (les phases 12 et suivantes sont reconstituées à partir du code, pas d'un historique git : le dossier n'est pas un dépôt git)
+**Statut** : en développement actif
 
 ---
 
-## Vue d'ensemble
+## 1. Vue d'ensemble
 
-### Objectif principal
-**Starwhite Explorer** est un simulateur de navire interactive basé sur Leaflet avec un tableau de bord de contrôle en temps réel. Le simulateur combine:
-- Une **carte Leaflet** pour la navigation du navire
-- Un **tableau de bord supérieur** affichant les informations critiques (cap, stabilité, groupe électrogène, carburant, puissance)
-- Un **panneau de contrôle** (`control.html`) pour modifier les paramètres de simulation
-- Une **synchronisation localStorage** entre les deux interfaces
+**Starwhite Explorer** est un simulateur de navire de croisière sur carte Leaflet, avec tableau de bord temps réel. Il sert de support à un **exercice de crise** :
 
-### Vision UX
-Le projet a évolué d'une interface fonctionnelle basique vers une **dashboard compacte, moderne et ergonomique**:
-- Affichage centralisé des informations vitales
-- Boussole SVG personnalisée avec indicateur de cap (0-360°)
-- Cadran de vitesse style automobile (0-30 nœuds, zone rouge à 22+ nœuds)
-- Indicateurs de statut visuels (couleurs, opacités, icônes)
-- Responsive et optimisé pour petit écran
+- le **meneur** joue le navire et les parties prenantes depuis `control.html` ;
+- les **joueurs** incarnent l'organisme qui gère la croisière et voient la carte, le tableau de bord et les écrans d'information ;
+- l'exercice porte sur les **facteurs humains**, les **biais cognitifs**, les **choix difficiles** et la **coordination** (inputs différents selon les joueurs).
+
+Le cahier des charges initial (`prompt.docx`) décrivait `map.html` ; le fichier réel est `StarwhiteExplorer.html`.
 
 ---
 
-## Architecture technique
+## 2. Architecture technique
 
-### Stack technologique
 ```
-Frontend (Client-side):
-├── HTML5 (StarwhiteExplorer.html, control.html)
-├── CSS3 (sw.css) - Variables CSS, Flexbox, Grid, SVG styling
-├── Vanilla JavaScript ES6+ (sw.js - logique de simulation)
-└── Leaflet.js + RotatedMarker (cartographie et rotation d'icône navire)
+Frontend (client uniquement, pas de serveur) :
+├── HTML5    : StarwhiteExplorer.html, control.html, Contact.html, Data.html, encours.html
+├── CSS3     : sw.css (dashboard), styles inline dans control.html / Contact.html
+├── JS ES6+  : sw.js (simulation, vue joueurs), control.js (logique du meneur)
+└── Leaflet 1.7.1 + Leaflet.RotatedMarker (carte et rotation du navire)
 
-Data:
-├── localStorage (synchronisation temps réel)
-├── CSV (ports.csv, hotels.csv) - données d'escales
-└── JSON (data.json) - configuration
+Données :
+├── Firebase Realtime Database (projet starwhite-explorer) : état partagé du navire,
+│                   tempête, vigilance, et messages aux groupes (chemin messages/<groupe>)
+├── localStorage  : cache local et écrans joueurs (contactData, starwhite_crew, organigramme_photo)
+├── ports.csv, hotels.csv (PapaParse 5.3.0 pour le parsing)
+└── data.json     : deux scénarios préétablis
 ```
 
-### Dépendances externes
-```javascript
-// CDN
-- Leaflet v1.7.1: https://unpkg.com/leaflet@1.7.1/
-- RotatedMarker: https://cdn.jsdelivr.net/gh/bbecquet/Leaflet.RotatedMarker/
-- PapaParse v5.3.0: https://cdn.jsdelivr.net/npm/papaparse@5.3.0/
-```
+**Synchronisation** : l'état de simulation passe par Firebase (`simulation/ship`, `simulation/storm`, `simulation/equipment`), donc les postes joueurs se mettent à jour en temps réel. `localStorage` ne sert plus que de cache local et pour les écrans joueurs.
+
+**Configuration** : `firebase-config.js` contient la configuration web du projet (la clé API n'est pas un secret au sens strict, mais la sécurité repose sur les **règles Firebase**, à vérifier dans la console).
 
 ---
 
-## Structure des fichiers
+## 3. Structure des fichiers
 
 ```
 swexploweb/
-├── StarwhiteExplorer.html    # Interface de simulation (GUI principale)
-├── control.html              # Panneau de contrôle des paramètres
-├── sw.js                     # Logique métier
-├── sw.css                    # Feuille de styles (519 lignes)
-├── data.json                 # Configuration JSON
-├── ports.csv                 # Liste des ports
-├── hotels.csv                # Liste des hôtels
-├── encours.html              # Page de statut (non utilisée actuellement)
-└── PROJECT_SUMMARY.md        # Ce fichier
+├── StarwhiteExplorer.html  # Vue joueurs : carte + tableau de bord
+├── control.html            # Console du meneur (formulaires, boutons)
+├── control.js              # Logique de la console (écritures Firebase, messages aux groupes)
+├── firebase-config.js      # Configuration Firebase (projet starwhite-explorer)
+├── categorie.html          # Écran joueurs par groupe : ?c=decision | situation | communication
+├── sw.js                   # Logique de simulation et d'affichage (~1500 lignes)
+├── sw.css                  # Styles du tableau de bord
+├── Contact.html            # Écran joueurs : DÉCISION / SITUATION / COMMUNICATION / ANTICIPATION
+├── Data.html               # Écran joueurs : organigramme, capitainerie, suites, plans des ponts
+├── encours.html            # Page de statut (non utilisée)
+├── data.json               # Deux scénarios préétablis
+├── ports.csv               # Ports (escales, triangulation)
+├── hotels.csv              # Hôtels
+├── PROJECT_SUMMARY.md      # Ce fichier
+└── assets/
+    ├── images/             # navire, boussole, icônes port/hôtel, QR, signal-lost.png, Stabilite.png
+    ├── Navire/             # plan des ponts (.pptx et diapositives)
+    └── Capitainerie/Equipage/  # portraits de l'équipage, organigramme, Capitainerie.docx
 ```
 
-**Note importante**: `sw.js` est présent dans le workspace et doit rester la source de vérité pour la logique de simulation.
+Note : `assets/qr1.png` à `qr4.png` sont attendus par `Contact.html` ; ils sont présents dans `assets/images/`, pas à la racine de `assets/`. À corriger (voir section 8).
 
 ---
 
-## Composants principaux
+## 4. Composants
 
-### 1. **StarwhiteExplorer.html** - Interface Principale
-Affiche la carte Leaflet + tableau de bord supérieur avec 3 cartes (cards):
+### 4.1 StarwhiteExplorer.html (vue joueurs)
+- **Carte Leaflet** en plein écran, avec navire, ports, hôtels, tempête, triangulation des 3 ports les plus proches.
+- **Tableau de bord supérieur** (3 cartes) :
+  - *Navigation* : boussole SVG (cap) et cadran de vitesse (0-30 nœuds, zone rouge à partir de 22).
+  - *Statut* : stabilité (normal / warning / danger), 4 groupes électrogènes, stabilisateur.
+  - *Jauges* : carburant, puissance électrique, puissance moteur.
+- **Badge d'heure** fixe en bas à droite (date de simulation).
+- **Vigilance** : bandeau affiché selon le niveau (voir 4.4).
+- **Panne cyber** : panneau de chronomètre (voir 4.5).
 
-#### Structure du Dashboard
-```html
-<div class="top-dashboard">
-  <!-- Card 1: Navigation (Boussole + Cadran vitesse) -->
-  <div class="dashboard-card nav-card">
-    <div class="compass-widget">
-      <!-- SVG compass avec ticks (tous les 10°) -->
-      <!-- SVG speed dial avec arcs bleu (0-22) et rouge (22-30) -->
-    </div>
-  </div>
+### 4.2 control.html / control.js (console du meneur)
+Sections :
+- **Lancement** : scénarios prédéfinis, position initiale du navire et de la tempête.
+- **Gestion du navire** : navigation (cap, vitesse, multiplicateur de vitesse), état (stabilité), **cybersécurité** (bouton Panne Cyber ON/OFF), **vigilance** (niveau 0-3).
+- **Équipements** : stabilisateur, GE1 à GE4, ressources (carburant, puissance).
+- **Contrôle tempête** : dimensions (cœur, front), analyse radar (texte affiché dans le popup de la tempête).
+- **Vos 5 ports d'escale**.
 
-  <!-- Card 2: Statut (Stabilité, Groupe électrogène, Stabilisateur) -->
-  <div class="dashboard-card status-card">
-    <!-- Stabilité (INLINE) -->
-    <!-- 4 boutons GE (1-4) avec couleurs softées -->
-    <!-- Stabilisateur (OFF/ON) -->
-  </div>
+Chaque action écrit dans `localStorage`. La vue joueurs lit ces valeurs en boucle.
 
-  <!-- Card 3: Jauges (Carburant, Puissance électrique, Puissance moteur) -->
-  <div class="dashboard-card gauges-card">
-    <!-- 3 barres de progression (8px height) -->
-  </div>
-</div>
+### 4.3 sw.js (vue joueurs, logique)
+Fonctions clés :
+- Dashboard : `initializeCompassTicks`, `initializeSpeedDial`, `updateSpeedDial`, `updateNavigationDisplay`, `updateElectricPowerDisplay`.
+- Déplacement : `moveShip` (incluant le masquage du navire en panne cyber), `rotateShipIcon`, `getFuelConsumptionPercentForDistance`.
+- Surveillance (`setInterval`) : `watchShipCap` (500 ms), `watchShipSpeed`, `watchEquipmentState`, `watchEngineParameters`, `watchShipParameters`, `watchSimulationDateTime` (1 s), `watchStormParameters` (2 s).
+- Tempête : `updateStormDisplay` (mise à jour in place, sans recréation), `moveStorm`.
+- Triangulation : `drawClosestPortsTriangulation`, `updateClosestPorts`, `updateEscalePorts`.
+- Vigilance : `updateVigilanceDisplay` et `updateVigilanceMarker` (désactivé, pas de marqueur sur la carte), rafraîchi toutes les 200 ms.
+- Cyber : `startCyberFailureTimer`, `updateCyberFailureTimer` (50 ms), `stopCyberFailureTimer`.
 
-<!-- Badge d'heure (FIXED bottom-right) -->
-<div class="time-badge" id="current-simulation-time">Chargement...</div>
-```
+### 4.4 Vigilance (phase 12)
+Niveaux saisis dans `control.html` (`vigilanceLevel`) :
 
-#### Dimensions
-- **Boussole**: 112×112px, scale(0.9)
-- **Cadran vitesse**: SVG dynamique avec rayons 36-90 (centre 90,90)
-- **Cards**: 3 colonnes égales (grid-auto-rows: 1fr), min-height 110px
-- **Jauges**: 8px height, gaps 6px
-- **Padding/gaps**: 12px cards, 10px gap entre cards, 6px gaps internes
+| Niveau | Libellé affiché | Signification (tooltip) |
+|---|---|---|
+| 0 | RAS | Aucune alerte affichée |
+| 1 | ⚠️ Vigilance | Situation anormale, surveillance renforcée |
+| 2 | 🚨 Crise | Événement avéré, cellule de crise activée |
+| 3 | 💀 Critique | Décès ou navire endommagé |
 
-### 2. **control.html** - Panneau de Contrôle
-Formulaire permettant de modifier:
-- Latitude/Longitude du navire
-- Cap (heading) en degrés (0-360)
-- Vitesse en nœuds
-- État des générateurs électriques (GE1-4)
-- État du stabilisateur
-- Paramètres de carburant et puissance
-- Scénarios prédéfinis
+Les horodatages des changements sont stockés dans `vigilanceTimes` (JSON).
 
-**Synchronisation**: Écrit dans `localStorage` avec clés standardisées.
+### 4.5 Panne cyber (phases 11 et 12)
+- **Meneur** : bouton ON/OFF (`cyberFailure`). Mettre ON masque le navire et la triangulation, sans arrêter le mouvement ni la consommation de carburant. Remettre OFF fait réapparaître le navire à sa position actuelle.
+- **Vue joueurs** : un marqueur « signal perdu » (`signal-lost.png`) se place à la dernière position connue (`cyberFailureCoords`), et un chronomètre démarre.
+- **Code couleur du chronomètre** : blanc de 0 à 9 min, orange de 10 à 19 min, rouge clair de 20 à 29 min, rouge écarlate pulsant à partir de 30 min.
 
-### 3. **sw.css** - Styles (519 lignes)
-Sections principales:
-```css
-/* Variables CSS */
-:root {
-  --panel-bg: rgba(15, 23, 42, 0.62);           /* Fond sombre semi-transparent */
-  --panel-border: rgba(148, 163, 184, 0.28);    /* Bordure bleu ciel subtle */
-  --text-main: #e2e8f0;                         /* Texte principal clair */
-  --text-soft: #cbd5e1;                         /* Texte secondaire atténué */
-  --accent: #38bdf8;                            /* Accent bleu ciel */
-  --gauge-main: #38bdf8;                        /* Jauges bleues */
-}
+### 4.6 Contact.html (vue joueurs, phase 12)
+Quatre cartes, une par catégorie : **DÉCISION**, **SITUATION**, **COMMUNICATION**, **ANTICIPATION**. Chacune affiche un QR code, chargé depuis `assets/qr1..4.png` et uploadable depuis la page. Un bloc « SocialRoom » donne le lien `https://socialroom2.fullex.fr` et un login (`Explorer`). Le contenu est sauvegardé dans `localStorage` (`contactData`).
 
-/* Sections principales */
-.top-dashboard {...}               /* Grid 3 colonnes */
-.dashboard-card {...}              /* Carte avec blur backdrop */
-.compass-widget, .compass-svg {...} /* Boussole SVG */
-.speed-arc-* {...}                 /* Cadran vitesse */
-.gauge-* {...}                     /* Jauges */
-.status-* {...}                    /* Statuts avec couleurs */
-.generator-status {...}            /* GE boxes (softées) */
-.time-badge {...}                  /* Fixed bottom-right */
-```
+### 4.7 Data.html (vue joueurs, phase 12)
+Organigramme et photo (`organigramme_photo`), membres de la capitainerie (`starwhite_crew`, éditable), présentation des suites, plans des ponts.
 
-#### Couleurs clés (softened)
-```css
-/* Générateurs électriques */
-.generator-status.ok {
-  background: rgba(34, 197, 94, 0.7);     /* Vert tendre, opacité 70% */
-}
+### 4.8 data.json
+Deux scénarios :
+- **Scénario 1 - EastMed** : navire à 32,48 N / 33,21 E, cap 12°, 18 nœuds, tempête à 35 N / 35 E. GE4 en maintenance, carburant 96 %.
+- **Scénario 2 - South of France** : navire à 42,82 N / 6,63 E, cap 40°, 20 nœuds, tempête à 43,43 N / 10,04 E. Carburant 60 %.
 
-.generator-status.danger {
-  background: rgba(239, 68, 68, 0.72);    /* Rouge tendre, opacité 72% */
-}
+Chacun contient les ports de la route, la tempête (coeur, front, vitesse, cap) et l'état des équipements.
 
-/* Stabilité */
-.status.normal {
-  background: rgba(34, 197, 94, 0.7);     /* Vert tendre */
-  color: #e2e8f0;
-}
+---
 
-.status.warning {
-  background: rgba(251, 146, 60, 0.6);    /* Orange atténué */
-}
+## 5. Clés localStorage
 
-.status.danger {
-  background: rgba(239, 68, 68, 0.7);     /* Rouge tendre */
-}
-```
+Les clés listées ci-dessous sont celles lues ou écrites dans le code (vérifiées le 10/12/2026).
 
-### 4. **sw.js** - Logique de Simulation
-**STATUS**: ✅ Fichier présent dans le workspace
+**Navire** : `initialLat`, `initialLon`, `spawnLat`, `spawnLon`, `shipLat`, `shipLon`, `shipCap`, `shipSpeed`, `shipSpeedFactor`, `puissanceMoteur`
+**Carburant** : `carburant`, `fuiteCarburant`, `fuiteMultiplicateur`
+**Équipements** : `stabilisateur` (ON/OFF), `ge1` à `ge4`, `stabilite`
+**Tempête** : `initialStormLat`, `initialStormLon`, `stormCap`, `stormSpeed`, `stormSpeedFactor`, `stormCoreSize`, `stormFrontSize`, `stormRadarAnalysis`
+**Vigilance** : `vigilanceLevel` (0-3), `vigilanceTimes` (JSON)
+**Cyber** : `cyberFailure` (ON/OFF), `cyberFailureCoords` (dernière position)
+**Temps** : `simulationDate`
+**Affichage** : `speedFormat`, `distanceFormat`
+**Écrans joueurs** : `contactData`, `starwhite_crew`, `organigramme_photo`
 
-**Fonctionnalités attendues**:
-- `initializeSimulation()`: Init localStorage, setup boussole/cadran
-- `updateSimulationState()`: Lit localStorage, met à jour DOM en temps réel
-- `initializeSpeedDial()`: Crée les arcs SVG (bleu 0-22, rouge 22-30)
-- `updateSpeedDial()`: Anime l'aiguille et dashoffset progressif
-- `describeDialArc(centerX, centerY, radius, startAngle, endAngle)`: Génère chemin SVG arc
-- `generateCompassTicks()`: Crée ticks tous les 10° sur la boussole
-- `updateCompass()`: Rotation de l'aiguille basée sur cap du navire
-- Animation temps réel (250ms transitions stroke-dashoffset, 200ms needle rotation)
+---
 
-#### Constantes principales
+## 6. Constantes de simulation
+
 ```javascript
-const MAX_SHIP_SPEED_KNOTS = 25;
-const SPEED_DIAL_MAX_KNOTS = 30;
-const SPEED_DIAL_RED_THRESHOLD_KNOTS = 22;  // Zone rouge active à 22+ nœuds
+MAX_SHIP_SPEED_KNOTS = 25;              // Vitesse max du navire
+SPEED_DIAL_MAX_KNOTS = 30;              // Max du cadran
+SPEED_DIAL_RED_THRESHOLD_KNOTS = 22;    // Seuil de la zone rouge
+SPEED_DIAL_CENTER = { x: 90, y: 90 };
+SPEED_DIAL_RADIUS_TRACK = 54;
+SPEED_DIAL_RADIUS_PROGRESS = 48;
+// Multiplicateur de vitesse : 0.1 à 1000 (control.js, updateShipSpeedFactor)
+```
 
-// Rayons et angles cadran
-const SPEED_DIAL_CENTER = { x: 90, y: 90 };
-const SPEED_DIAL_RADIUS_TRACK = 54;
-const SPEED_DIAL_RADIUS_PROGRESS = 48;
+Polling : la vue joueurs relit `localStorage` en boucle (`setInterval`, entre 200 ms et 2 s selon la surveillance).
 
-// Animation
-const SPEED_ARC_ANIMATION_DURATION = 250;
-const NEEDLE_ANIMATION_DURATION = 200;
+---
+
+## 7. Historique
+
+| Phase | Date | Fichiers | Contenu |
+|---|---|---|---|
+| 1 | mars 2026 | control.html, sw.js, data.json | CDN Leaflet en HTTPS, modèle de carburant linéaire, couplage vitesse / puissance, stabilité en statut (Normal / Warning / Danger), sync localStorage |
+| 2 | mars 2026 | StarwhiteExplorer.html, sw.css | Dashboard en haut de carte, 3 colonnes |
+| 3 | mars 2026 | sw.css, sw.js | Boussole SVG (ticks tous les 10°, labels cardinaux à l'extérieur) |
+| 4 | mars 2026 | sw.css, sw.js | Cadran de vitesse, arcs bleu (0-22) et rouge (22-30) |
+| 5 | mars 2026 | sw.css, sw.js | Compaction du layout (-25 % de hauteur) |
+| 6 | mars 2026 | StarwhiteExplorer.html | Carte de statut : stabilité, GE en 4 cases, stabilisateur |
+| 7 | mars 2026 | sw.css, sw.js | Cadran : passage de path morphing à stroke-dashoffset (sans distorsion) |
+| 8 | mars 2026 | StarwhiteExplorer.html, sw.css | Badge d'heure fixe en bas à droite |
+| 9 | mars 2026 | sw.css, StarwhiteExplorer.html | Typographie réduite, couleurs GE adoucies, stabilité en ligne |
+| 10 | mars 2026 | sw.js, control.html | Analyse radar dans le popup tempête (mise à jour in place, sans clignotement), bouton « Sauvegarder analyse » avec retour |
+| 11 | 26 mars 2026 | control.js, sw.js, control.html | Multiplicateur de vitesse 50 → 1000, icône hôtel (`assets/images/hotel.PNG`), panne cyber ON/OFF, correctif `watchSimulationDateTime` manquant |
+| 12 | avant déc. 2026 | control.html, sw.js, Contact.html, Data.html, data.json | Vigilance à 4 niveaux, chronomètre cyber avec marqueur « signal perdu », écrans joueurs Contact et Data, deux scénarios |
+
+---
+
+## 8. Points à corriger (constatés à la relecture)
+
+- `Contact.html` attend les QR dans `assets/qr1.png` à `qr4.png`, alors qu'ils sont dans `assets/images/`.
+- `control.js` s'appuie sur une variable `shipCap` et des clés (`shipCap`, `shipSpeed`) aussi écrites par `sw.js` : vérifier qu'il n'y a pas de double écriture au démarrage.
+- `Contact.html` et `Data.html` ne sont pas testés et utilisent `localStorage` : ils ne sont pas partagés entre postes.
+- Le lien SocialRoom est externe (`socialroom2.fullex.fr`) : à valider avant chaque exercice.
+- `sw.js` est volumineux (plus de 1500 lignes) : certaines fonctions (`watchEngineParameters`, `watchShipParameters`) se chevauchent avec `watchEquipmentState`.
+- Pas de dépôt git : pas d'historique des modifications, pas de retour arrière possible hors sauvegardes manuelles.
+
+---
+
+## 9. Prochaines étapes
+
+### Chantier principal : écrans par catégorie et messages différenciés
+1. **Une URL par catégorie** : `situation.html`, `anticipation.html`, `communication.html`, `decision.html`. Chacune affiche le contenu de la catégorie et peut recevoir des messages.
+2. **Chat intégré meneur -> groupes** : envoyer des inputs différents à chaque groupe de joueurs, avec un identifiant de groupe dans l'URL ou dans le navigateur.
+3. **Synchronisation multi-appareils** : nécessite un service de temps réel (voir la note de faisabilité dans l'échange du 10/12/2026). Le `localStorage` ne suffit pas.
+
+### Court terme
+- [ ] Corriger les chemins des QR codes (section 8)
+- [ ] Vérifier la double écriture `shipCap` / `shipSpeed`
+- [ ] Ajouter un indicateur de panne cyber sur la carte (feedback visuel complémentaire)
+- [ ] Historique des pannes cyber et des niveaux de vigilance dans `control.html`
+
+### Moyen terme
+- [ ] Autres types de pannes (GE, système auxiliaire)
+- [ ] Système de récupération des pannes (durée et difficulté)
+- [ ] Programme de sabotage cyber (scénarios)
+- [ ] Notification ou alerte quand une panne cyber est détectée
+
+### Long terme
+- [ ] Mode adversaire pour contrôler les pannes
+- [ ] Base de données persistante (journal des événements, statistiques par session)
+- [ ] Dépôt git et sauvegardes automatiques
+
+---
+
+## 10. Checklist après modification
+
+```
+[ ] Pas d'erreur console (F12)
+[ ] Lecture et écriture localStorage OK
+[ ] Boussole : rotation selon le cap
+[ ] Cadran : animation fluide, zone rouge à partir de 22 nœuds
+[ ] Stabilité et GE affichés avec les bonnes couleurs
+[ ] Badge d'heure visible en bas à droite
+[ ] Vigilance : bandeau selon le niveau 0 à 3
+[ ] Panne cyber : navire et triangulation masqués, puis réaffichés
+[ ] Chronomètre cyber : bonnes couleurs à 10, 20 et 30 min
+[ ] Responsive < 980 px
+[ ] Multiplicateur de vitesse : accepte 0.1 à 1000
+[ ] Hôtels affichés avec icône
+[ ] Contact.html : QR codes chargés
 ```
 
 ---
 
-## Phases de développement
+## 11. Équipe
 
-### Phase 1: Fondations et Corrections (Semaine 1)
-**Objectif**: Stabiliser la simulation de base
-
-**Changements**:
-- ✅ Remplacement CDN Leaflet (HTTP → HTTPS)
-- ✅ Modèle de carburant: consommation linéaire basée sur vitesse
-- ✅ Couplage vitesse/puissance: ajustement proportionnel de la puissance moteur
-- ✅ Refactorisation stabilité: passage de booléen à statut (Normal/Warning/Danger)
-- ✅ Synchronisation localStorage entre control.html et StarwhiteExplorer.html
-
-**Fichiers modifiés**: control.html, sw.js, data.json
+- **Client** : Ziad (d'après le récapitulatif précédent)
+- **Développement** : assistant de code (GitHub Copilot, phases 1 à 11, d'après le récapitulatif précédent) ; phase 12 non attribuée faute d'historique
+- **Lieu du projet** : `c:\Users\pc\Desktop\swexploweb`
 
 ---
 
-### Phase 2: Redesign Dashboard - Top Center (Semaine 2)
-**Objectif**: Centraliser l'interface de contrôle au-dessus de la carte
-
-**Changements**:
-- ✅ Création `.top-dashboard` (position absolute, top center, z-index 1000)
-- ✅ Migration informations du bas vers le haut
-- ✅ Grid 3 colonnes égales (nav-card, status-card, gauges-card)
-- ✅ Carte Leaflet remplissant l'arrière-plan complet
-
-**Impact UX**: Interface plus accessible, moins de scrolling
+*Fin du récapitulatif, à jour au 10 décembre 2026.*
 
 ---
 
-### Phase 3: Boussole SVG Personnalisée (Semaine 2-3)
-**Objectif**: Remplacer boussole textuelle par visualisation SVG
+## 12. Messages aux groupes (ajouté le 10 décembre 2026)
 
-**Changements**:
-- ✅ SVG boussole 112×112px circulaire
-- ✅ Ticks tous les 10° (36 ticks total)
-- ✅ Flèche pointant le cap du navire (rotation dynamique)
-- ✅ Labels cardinaux (0/90/180/270) positionnés OUTSIDE du cercle
-- ✅ Badge cap à 12px au centre-top ("10°")
+Les échanges avec les joueurs passent par l'outil, et non plus par WhatsApp personnel (certains joueurs refusent ou n'ont pas de WhatsApp).
 
-**Itérations**:
-1. Initial: Compass trop grand, labels overcrowded
-2. Scale 0.9 appliqué pour compacité
-3. Positionnement labels external pour clarté
+- **Trois groupes = trois catégories** : `decision`, `situation` (Situation / Anticipation) et `communication`.
+- **Écrans joueurs** : `categorie.html?c=decision`, `categorie.html?c=situation`, `categorie.html?c=communication`. Ils affichent le fil du groupe en direct, du plus récent au plus ancien.
+- **Console du meneur** (`control.html`, section « Messages aux Groupes ») : choisir le groupe, écrire le message, envoyer. Un bouton efface les messages d'un groupe. L'historique affiche les 20 derniers envois, tous groupes confondus.
+- **Contact.html** : les QR codes WhatsApp et le conseil WhatsApp sont retirés et remplacés par trois liens vers les écrans groupes. Le bloc SocialRoom reste en place.
+- **Chemin Firebase** : \`messages/<groupe>/<id>\` = \`{ texte, ts }\`.
 
----
+**Limites actuelles** : sens unique (meneur vers groupes). Les joueurs ne peuvent pas répondre depuis l'outil. Pas de notification sonore. Les messages ne sont pas archivés hors de la base (pas encore de main courante).
 
-### Phase 4: Cadran de Vitesse Style Automobile (Semaine 3-4)
-**Objectif**: Remplacer barre de vitesse par jauges style voiture
+**À vérifier avant l'exercice** : les règles Firebase doivent autoriser la lecture de \`messages\` aux joueurs et l'écriture à l'animateur.
 
-**Changements**:
-- ✅ SVG speed-dial avec deux arcs concentrés
-- ✅ Arc bleu (0-22 nœuds) + arc rouge (22-30 nœuds)
-- ✅ Aiguille rotative indiquant la vitesse actuelle
-- ✅ Labels min/max (0/30) à 11px
-- ✅ Stroke-dashoffset animation pour progression fluide
-
-**Constantes**:
-```javascript
-SPEED_DIAL_RED_THRESHOLD_KNOTS = 22;  // Seuil zone rouge
-SPEED_DIAL_MAX_KNOTS = 30;            // Max cadran (>MAX_SHIP_SPEED)
-```
-
-**Itérations**:
-1. Path morphing (`d` attr) → distortion visuelle
-2. **Solution**: Stroke-dashoffset animation (smooth, pas de distortion)
-3. Stroke-dasharray pré-calculé pour chaque arc
-
----
-
-### Phase 5: Compaction de Layout (Semaine 4)
-**Objectif**: Maximiser espace utile du dashboard
-
-**Changements**:
-- ✅ Padding cartes: 16px → 12px
-- ✅ Gap entre cartes: 10px → 6px (certains éléments)
-- ✅ Hauteur jauges: 16px → 8px
-- ✅ Cards équidistantes avec `grid-auto-rows: 1fr`
-- ✅ Generator boxes: réduits à 36px (4 carrés)
-
-**Impact**: -25% espace vertical utilisé, dashboard plus dense mais lisible
-
----
-
-### Phase 6: Refactoring Cartes de Statut (Semaine 4-5)
-**Objectif**: Optimiser l'organisation des informations de statut
-
-**Changements**:
-- ✅ Repositionnement labels cardinal (0/90/180/270) OUTSIDE cercle boussole
-- ✅ Suppression affichage vitesse central (remplacé par cadran)
-- ✅ Centralisation groupe électrogène dans `status-card`
-- ✅ 4 boîtes GE (1-4) en grid 4 colonnes
-
-**Structures**:
-```
-status-card:
-├── Stabilité (bloc simple)
-├── Groupe électrogène (4 boxes)
-└── Stabilisateur (footer)
-```
-
----
-
-### Phase 7: Polissage Cadran Vitesse (Semaine 5)
-**Objectif**: Affiner animation et esthétique du cadran
-
-**Changements**:
-- ✅ Animation dashoffset: path morphing → stroke-dashoffset (250ms ease)
-- ✅ Min/max labels: 9px → 11px (lisibilité)
-- ✅ Zone rouge trigger: strictement à 22 nœuds
-- ✅ Aiguille: 200ms rotation transition
-
-**Propriétés SVG**:
-```css
-.speed-arc-progress {
-  stroke-dasharray: [calculated];
-  stroke-dashoffset: [animated];
-  transition: stroke-dashoffset 0.25s ease;
-}
-
-#speed-needle {
-  transition: transform 0.2s ease;
-  transform-origin: 90px 90px;
-}
-```
-
----
-
-### Phase 8: Relocalisation Badge d'Heure (Semaine 5-6)
-**Objectif**: Déplacer timestamp en position fixe bottom-right
-
-**Changements**:
-- ✅ `time-badge` extrait de `gauges-card`
-- ✅ Positionné `position: fixed; right: 14px; bottom: 14px;`
-- ✅ Z-index: 1100 (toujours visible)
-- ✅ Format: "JJ/MM/YYYY HH:MM:SS"
-
-**CSS**:
-```css
-.time-badge {
-  position: fixed;
-  right: 14px;
-  bottom: 14px;
-  z-index: 1100;
-  font-size: 12px;
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
-  padding: 6px 10px;
-  border-radius: 8px;
-}
-```
-
-**Impact**: Interface plus claire (timestamp visible en permanence, n'interfère pas avec gauges)
-
----
-
-### Phase 9: Typographie & Couleurs Softened + Stabilité Inline (Semaine 6 - ACTUELLE)
-**Objectif**: Affinage esthétique global et optimisation format Stabilité
-
-#### 9A. Typographie
-**Changements**:
-- ✅ `.status-title`: 18px → 14px (compacité)
-- ✅ Autres labels: 12px-11px (hiérarchie cohérente)
-
-#### 9B. Couleurs Softened (adoucies)
-**Changements**:
-- ✅ `.generator-status.ok`: `rgba(22, 163, 74, 0.92)` → `rgba(34, 197, 94, 0.7)` 
-  - Vert plus clair, opacité réduite 92% → 70%
-- ✅ `.generator-status.danger`: `rgba(220, 38, 38, 0.9)` → `rgba(239, 68, 68, 0.72)`
-  - Rouge plus clair, opacité réduite 90% → 72%
-- **Raison**: Réduction fatigue oculaire, meilleure intégration avec thème sombre
-
-#### 9C. Stabilité Format Inline (NEW)
-**Changements**:
-- ✅ HTML: Refactorisé de multi-ligne vers inline
-  ```html
-  <!-- AVANT -->
-  <div class="status-block">
-    <div class="status-title">Stabilité</div>
-    <div id="stabilite-status">Normal</div>
-  </div>
-
-  <!-- APRÈS -->
-  <div class="status-block stabilite-inline">
-    <span class="stabilite-label">Stabilité du navire :</span>
-    <span id="stabilite-status" class="status normal status-main stabilite-value">Normal</span>
-  </div>
-  ```
-
-- ✅ CSS: Nouveau classe `.stabilite-inline` avec flex layout
-  ```css
-  .status-block.stabilite-inline {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-align: left;
-  }
-
-  .stabilite-label {
-    font-size: 14px;
-    color: var(--text-main);
-    letter-spacing: 0.2px;
-  }
-
-  .stabilite-value {
-    font-size: 15px;
-    font-weight: 700;
-  }
-  ```
-
-**Affichage final**: "**Stabilité du navire : Normal**" sur une seule ligne
-
-**Impact**: Gain d'espace vertical, format plus lisible et intuitif
-
----
-
-## Historique des modifications
-
-### Chronologie détaillée
-
-| Date | Phase | Fichier | Modification | Statut |
-|------|-------|---------|--------------|--------|
-| J1 | 1 | control.html, sw.js | Fix CDN HTTPS, modèle carburant | ✅ |
-| J2 | 2 | StarwhiteExplorer.html, sw.css | Dashboard top-center 3 colonnes | ✅ |
-| J3-4 | 3 | sw.svg (compass) | Boussole SVG personnalisée | ✅ |
-| J4-5 | 4 | sw.svg (speed-dial) | Cadran vitesse automobile | ✅ |
-| J5 | 5 | sw.css, sw.js | Compaction layout (-25% height) | ✅ |
-| J5-6 | 6 | StarwhiteExplorer.html | Refactor status-card layout | ✅ |
-| J6 | 7 | sw.css, sw.js | Polissage cadran (dashoffset) | ✅ |
-| J6-7 | 8 | StarwhiteExplorer.html, sw.css | Relocalisation time-badge fixed | ✅ |
-| J7 | 9A | sw.css | Typography: 18px → 14px titles | ✅ |
-| J7 | 9B | sw.css | Colors softened (GE opacity) | ✅ |
-| J7 | 9C | StarwhiteExplorer.html, sw.css | Stabilité inline format | ✅ |
-| J7+ | - | sw.js | Remis en place dans le workspace | ✅ |
-| J8 | 10A | sw.js | updateStormDisplay() refactor (no recreation) | ✅ |
-| J8 | 10B | sw.js | watchStormParameters() sync analyse radar | ✅ |
-| J8 | 10C | control.html | Bouton "Sauvegarder Analyse" avec feedback | ✅ |
-| J8 | 10D | sw.js | Message par défaut améloré | ✅ |
-
----
-
-## Configuration et constantes
-
-### localStorage - Clés de synchronisation
-```javascript
-/* Format localStorage */
-shipLatitude, shipLongitude  // Coordonnées (float)
-shipCap                      // Cap en degrés (0-360)
-shipSpeedKnots              // Vitesse (0-25 nœuds max)
-shipCarburant               // Carburant (0-100%)
-puissanceMoteur             // Puissance moteur (0-100%)
-puissanceElectrique         // Puissance électrique (0-100%)
-
-/* Générateurs électriques */
-ge1Status, ge2Status, ge3Status, ge4Status  // "ok" | "danger"
-
-/* Systèmes */
-stabiliteStatus             // "normal" | "warning" | "danger"
-stabilisateurStatus         // "on" | "off"
-```
-
-### Constantes de simulation
-```javascript
-MAX_SHIP_SPEED_KNOTS = 25;              // Vitesse max navire
-SPEED_DIAL_MAX_KNOTS = 30;              // Max cadran (>max navire)
-SPEED_DIAL_RED_THRESHOLD_KNOTS = 22;    // Seuil zone rouge
-SPEED_DIAL_CENTER = { x: 90, y: 90 };   // Centre SVG
-SPEED_DIAL_RADIUS_TRACK = 54;           // Rayon piste
-SPEED_DIAL_RADIUS_PROGRESS = 48;        // Rayon progression
-```
-
-### Breakpoints responsifs
-```css
-/* Desktop: 980px+ */
-.top-dashboard {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-/* Tablet/Mobile: <980px */
-@media (max-width: 980px) {
-  .top-dashboard {
-    grid-template-columns: 1fr;  /* Stack vertical */
-  }
-}
-```
-
-### Phase 10: Tempête et Analyse Radar - Fixes de Stabilité (Semaine 7 - ACTUELLE)
-**Objectif**: Corriger affichage analyse radar dans popup tempête et éliminer cligotement
-
-#### 10A. Refactor updateStormDisplay() - Élimination recréation inutile
-**Problème**: `updateStormDisplay()` supprimait et recréait TOUS les layers de tempête à chaque appel (via removeLayer/addTo), causant cligotement visible et perte d'event listeners.
-
-**Solution**:
-```javascript
-// AVANT (problématique)
-function updateStormDisplay() {
-    if (stormCore) map.removeLayer(stormCore);  // Supprime
-    stormCore = L.circle([...]).addTo(map);     // Recrée entièrement
-}
-
-// APRÈS (optimisé)
-function updateStormDisplay() {
-    if (!stormCore) {
-        // Créer une seule fois
-        stormCore = L.circle([...]).addTo(map);
-        stormCore.on('mouseover', ...).on('mouseout', ...);
-    } else {
-        // Mettre à jour IN-PLACE sans recréer
-        stormCore.setLatLng([lat, lon]);
-        stormCore.setRadius(radius);
-    }
-}
-```
-
-**Impact**: 
-- ❌ Cligotement disparu
-- ✅ Performance améliorée (pas de DOM recreation)
-- ✅ Event listeners persistent
-- ✅ Popup reste stable
-
-#### 10B. Sync Analyse Radar dans watchStormParameters()
-**Changement**:
-```javascript
-function watchStormParameters() {
-    var lastRadarAnalysis = "";
-    
-    setInterval(function () {
-        var newRadarAnalysis = localStorage.getItem("stormRadarAnalysis") || "";
-        
-        // Détecter changement analyse radar
-        if (newRadarAnalysis !== lastRadarAnalysis && stormCore) {
-            lastRadarAnalysis = newRadarAnalysis;
-            
-            // Rebinder popup avec NOUVEAU contenu
-            stormCore.unbindPopup();
-            stormCore.bindPopup(popupContent);
-            
-            // Réattacher hover listeners (perdu lors unbind)
-            stormCore.on('mouseover', ...).on('mouseout', ...);
-        }
-    }, 2000);  // Vérifie toutes les 2 secondes
-}
-```
-
-**Impact**: 
-- ✅ Analyse radar s'affiche dynamiquement
-- ✅ Pas de refresh forcée
-- ✅ Mise à jour lisse sans flickering
-
-#### 10C. Bouton "Sauvegarder Analyse" - Feedback utilisateur
-**Avant**: 
-- Bouton apperait `updateStormRadarAnalysis()` (function externe)
-- Aucun feedback visible
-
-**Après**:
-```html
-<button onclick="
-    var txt = document.getElementById('stormRadarAnalysis').value;
-    if(txt.trim() === '') {
-        alert('Veuillez écrire une analyse avant de sauvegarder !');
-    } else {
-        localStorage.setItem('stormRadarAnalysis', txt);
-        alert('✓ Analyse radar sauvegardée !\n\nElle s\'affichera dans le popup de la tempête dans quelques secondes.');
-    }
-">✓ Sauvegarder Analyse</button>
-```
-
-**Feedback**:
-- ✅ Alerte confirmation lors sauvegarde
-- ✅ Message d'erreur si champ vide
-- ✅ Instructions claires au user
-
-#### 10D. Message par défaut amélioré
-**Changement**:
-```javascript
-// AVANT
-var radarAnalysis = localStorage.getItem("stormRadarAnalysis") || "Analyse radar non disponible";
-
-// APRÈS  
-var radarAnalysis = localStorage.getItem("stormRadarAnalysis") || "Aucune analyse entrée pour le moment";
-```
-
-**Impact**: Message plus gracieux et user-friendly
-
----
-
-## Phase 11: Système Cyber et Optimisations - Multiplicateur Vitesse & Transpondeur (Semaine 8 - ACTUELLE)
-**Objectif**: Implémenter système de panne cyber (masquage navire) et corriger limites de vitesse
-
-### 11A. Fix Speed Multiplier Limit (50 → 1000) - Bug Cache Navigateur
-**Problème**: 
-- Tentative précédente à modifier max dans control.html (ligne 353) et validation (ligne 543)
-- Changements appliqués mais cache navigateur empêchait le rechargement
-- **Root cause réelle**: Fonction `updateShipSpeedFactor()` dans **control.js** (ligne 269) clampait à 50 !
-
-**Solution appliquée**:
-```javascript
-// AVANT (control.js:269)
-var clampedFactor = Math.max(0.1, Math.min(factor, 50));  // Limiter entre 0.1 et 50
-
-// APRÈS
-var clampedFactor = Math.max(0.1, Math.min(factor, 1000));  // Limiter entre 0.1 et 1000
-```
-
-**Fichiers modifiés**:
-- ✅ `control.js` ligne 269: Changement limite de 50 → 1000
-
-**Impact**:
-- ✅ Speed multiplier accepte maintenant 0.1 à 1000x
-- ✅ Simulation 1000x plus rapide possible (ex: 1000x → ~18 nœuds × 1000 = 18000 nœuds/h!)
-- ✅ Popup confirmation affiche la vraie valeur (ex: "500x" au lieu de "50x")
-
-### 11B. Fix Hotel Icon Path - 404 Error Resolution
-**Problème**: 
-```
-hotel.png:1  GET http://localhost:8000/hotel.png 404 (File not found)
-```
-
-**Root cause**: 
-- Fichier existe à `assets/images/hotel.PNG` (avec majuscules)
-- Code référençait `hotel.png` (minuscules, pas de dossier)
-
-**Solution appliquée** (sw.js:453):
-```javascript
-// AVANT
-iconUrl: 'hotel.png',  // ❌ Chemin incorrect
-
-// APRÈS
-iconUrl: 'assets/images/hotel.PNG',  // ✅ Chemin correct avec casse respectée
-```
-
-**Impact**:
-- ✅ Erreur 404 disparu
-- ✅ Hôtels affichent correctement avec icône
-
-### 11C. Panne Cyber: Système ON/OFF (Masquage Transpondeur)
-**Implémentation complète**: 
-
-#### UI dans control.html
-```html
-<h3>Cybersécurité</h3>
-<div class="form-group">
-    <label for="cyberFailure">Panne Cyber</label>
-    <button id="cyberFailureBtn" onclick="toggleCyberFailure()" class="cyber-btn cyber-off">
-        ✓ OFF
-    </button>
-</div>
-```
-
-#### Styling CSS (control.html)
-```css
-.cyber-btn {
-    font-size: 16px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    transition: all 0.3s ease !important;
-}
-
-.cyber-off {
-    background: linear-gradient(135deg, #10b981, #059669) !important;    /* Vert */
-    box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4) !important;
-}
-
-.cyber-on {
-    background: linear-gradient(135deg, #ef4444, #dc2626) !important;    /* Rouge */
-    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4) !important;
-    animation: pulse-red 1.5s infinite;  /* Pulsation */
-}
-
-@keyframes pulse-red {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.8; }
-}
-```
-
-#### JavaScript Logic (control.html)
-```javascript
-// Initialisation au chargement
-document.addEventListener('DOMContentLoaded', function() {
-    var cyberFailureState = localStorage.getItem("cyberFailure") || "OFF";
-    updateCyberFailureButton(cyberFailureState);
-});
-
-// Toggle ON ↔ OFF
-function toggleCyberFailure() {
-    var currentState = localStorage.getItem("cyberFailure") || "OFF";
-    var newState = currentState === "OFF" ? "ON" : "OFF";
-    
-    localStorage.setItem("cyberFailure", newState);
-    updateCyberFailureButton(newState);
-}
-
-// Update UI
-function updateCyberFailureButton(state) {
-    var btn = document.getElementById("cyberFailureBtn");
-    if (state === "ON") {
-        btn.textContent = "✗ ON";
-        btn.classList.remove("cyber-off");
-        btn.classList.add("cyber-on");
-    } else {
-        btn.textContent = "✓ OFF";
-        btn.classList.remove("cyber-on");
-        btn.classList.add("cyber-off");
-    }
-}
-```
-
-#### Logique Simulation (sw.js)
-
-**Variable globale de tracking** (ligne ~20):
-```javascript
-var shipMarkerVisible = true;  // Track visibilité navire
-```
-
-**Logique dans moveShip()** (refacteur complet):
-```javascript
-function moveShip() {
-    // ... calculs de mouvement normaux ...
-    
-    // Vérifier état Panne Cyber
-    var cyberFailure = localStorage.getItem("cyberFailure") || "OFF";
-    
-    // Calcul mouvement et carburant TOUJOURS fait (navire invisible se déplace)
-    shipCoords.lat += deltaLat;
-    shipCoords.lon += deltaLon;
-    currentFuelPercent = clamp(currentFuelPercent - fuelConsumed, 0, 100);
-    
-    // MAIS: Affichage conditionnel
-    if (cyberFailure === "ON") {
-        // MASQUER navire et triangulation
-        if (shipMarkerVisible) {
-            shipMarker.remove();  // Retire de la carte
-            shipMarkerVisible = false;
-        }
-        
-        // Nettoyer triangulation (3 traits + distances)
-        triangulationPolylines.forEach(function(polyline) {
-            map.removeLayer(polyline);
-        });
-        triangulationPolylines = [];
-        
-        triangulationLabels.forEach(function(label) {
-            map.removeLayer(label);
-        });
-        triangulationLabels = [];
-    } else {
-        // AFFICHER navire et triangulation
-        if (!shipMarkerVisible) {
-            shipMarker.addTo(map);  // Réaffiche sur la carte
-            shipMarkerVisible = true;
-        }
-        
-        // Mettre à jour position et rotation normalement
-        shipMarker.setLatLng([shipCoords.lat, shipCoords.lon]);
-        rotateShipIcon(shipMarker, shipCap);
-        updateNavigationDisplay();
-        
-        // Redessiner triangulation
-        drawClosestPortsTriangulation();
-    }
-    
-    // ... suite normale ...
-}
-```
-
-**Protection dans watchShipCap()** (éviter erreur sur marker inexistant):
-```javascript
-function watchShipCap() {
-    setInterval(function () {
-        var newCap = parseFloat(localStorage.getItem("shipCap"));
-        if (!isNaN(newCap)) {
-            shipCap = newCap;
-            // Seulement update si visible
-            var cyberFailure = localStorage.getItem("cyberFailure") || "OFF";
-            if (cyberFailure === "OFF" && shipMarkerVisible) {
-                rotateShipIcon(shipMarker, shipCap);
-                updateNavigationDisplay();
-            }
-        }
-    }, 500);
-}
-```
-
-**Comportement**:
-- ✅ Quand **cyberFailure = ON**: Navire + triangulation disparaissent de la carte
-- ✅ Navire **continue à se déplacer invisible** (coordonnées stockées normalement)
-- ✅ Carburant continue à se consommer
-- ✅ Quand **cyberFailure = OFF**: Navire réapparaît instantanément à sa nouvelle position
-- ✅ Triangulation redessine avec les 3 ports les plus proches
-
-### 11D. Fix Critical ReferenceError - watchSimulationDateTime Missing Function
-**Problème**: `ReferenceError: watchSimulationDateTime is not defined at sw.js:730`
-- Fonction appelée à l'initialisation mais **jamais définie**
-- Bloquait entièrement le démarrage de la simulation
-
-**Solution appliquée** (sw.js, ajout fonction manquante):
-```javascript
-function watchSimulationDateTime() {
-    setInterval(function () {
-        var storedDate = localStorage.getItem("simulationDate") || lastSimulationDate;
-        if (storedDate !== lastSimulationDate) {
-            lastSimulationDate = storedDate;
-            currentSimulationTime = parseSimulationDateTime(storedDate, initialTime);
-        }
-    }, 1000);  // Vérifie changement date toutes les secondes
-}
-```
-
-**Impact**:
-- ✅ ReferenceError disparu
-- ✅ Tous les éléments map visibles (hôtels, ports, tempêtes, triangulation)
-- ✅ Simulation fonctionne correctement
-
----
-
-| Date | Phase | Fichier | Modification | Statut |
-|------|-------|---------|--------------|--------|
-| J7+ | - | sw.js | Remis en place dans le workspace | ✅ |
-| J8 | 10A | sw.js | updateStormDisplay() refactor (no recreation) | ✅ |
-| J8 | 10B | sw.js | watchStormParameters() sync analyse radar | ✅ |
-| J8 | 10C | control.html | Bouton "Sauvegarder Analyse" avec feedback | ✅ |
-| J8 | 10D | sw.js | Message par défaut amélioré | ✅ |
-| J9 | 11A | control.js | Speed multiplier limit: 50 → 1000 (ligne 269) | ✅ |
-| J9 | 11B | sw.js | Hotel icon path fix (ligne 453) | ✅ |
-| J9 | 11C | control.html + sw.js | Panne Cyber system (ON/OFF) avec masquage navire | ✅ |
-| J9 | 11D | sw.js | watchSimulationDateTime() function définition | ✅ |
-
-### Flux localStorage
-```
-control.html (modification utilisateur)
-    ↓
-    localStorage.setItem(clé, valeur)
-    ↓
-    StarwhiteExplorer.html (polling)
-    ↓
-    Lecture des changements
-    ↓
-    updateSimulationState() → DOM updates
-    ↓
-    Animations et affichage temps réel
-```
-
-### Polling interval
-```javascript
-setInterval(updateSimulationState, 100);  // 100ms = 10 updates/sec
-```
-
-### Mise à jour DOM temps réel
-```javascript
-// Exemples de updates
-document.getElementById('stabilite-status').textContent = stabiliteStatus;
-document.getElementById('stabilite-status').className = `status ${statusClass}`;
-document.getElementById('ship-cap-display').textContent = shipCap + '°';
-document.getElementById('current-simulation-time').textContent = formatDate(new Date());
-```
-
----
-
-## État actuel des fichiers (Phase 11 - 26 Mars)
-
-### ✅ Fichiers complets et à jour
-
-#### **StarwhiteExplorer.html** (125 lignes)
-- ✅ HTML5 sémantique
-- ✅ Dashboard 3 colonnes (nav, status, gauges)
-- ✅ SVG compass et speed-dial
-- ✅ Stabilité format inline
-- ✅ Time-badge relocalisé
-- **Dépendances**: Leaflet, RotatedMarker, sw.js
-
-#### **sw.css** (521 lignes)
-- ✅ Variables CSS (couleurs, thème sombre)
-- ✅ Styles dashboard et cards
-- ✅ Boussole SVG styling
-- ✅ Cadran vitesse (arcs, needle, animation)
-- ✅ Jauges (fuel, power, engine)
-- ✅ Statuts avec couleurs softées
-- ✅ Time-badge fixed positioning
-- ✅ Stabilité inline layout
-- ✅ Responsive breakpoint 980px
-
-#### **control.html** (260+ lignes - Phase 11 UPDATE)
-- ✅ Formulaire de contrôle complet
-- ✅ Scénarios prédéfinis
-- ✅ Multi-colonnes layout
-- ✅ localStorage write binding
-- ✅ **NOUVEAU**: Section "Cybersécurité" avec bouton Panne Cyber (ON/OFF)
-  - ✅ Vert (OFF) / Rouge pulsant (ON)
-  - ✅ Toggle logic avec localStorage persistence
-  - ✅ Styling avec gradients et animations
-
-#### **control.js** (275+ lignes - Phase 11 UPDATE)
-- ✅ Fonctions de contrôle formulaire
-- ✅ **FIXED**: `updateShipSpeedFactor()` ligne 269 - limite changée 50 → 1000
-
-#### **sw.js** (Phase 11 UPDATE)
-**Status**: ✅ Fichier présent et opérationnel  
-**Rôle**: Logique temps réel de la simulation et du dashboard
-
-**Changements Phase 11**:
-- ✅ Ligne ~20: Ajout variable `shipMarkerVisible` pour tracking visibilité navire
-- ✅ Ligne 453: **FIXED** Hotel icon path: 'hotel.png' → 'assets/images/hotel.PNG'
-- ✅ moveShip() refactor complet: Logique masquage navire quand cyberFailure=ON
-  - Navire continue mouvement invisible (coordonnées mises à jour)
-  - Carburant continue consommation
-  - Triangulation nettoyée (polylines + labels supprimés)
-  - Réaffiche instantané quand cyberFailure=OFF
-- ✅ watchShipCap() protection: Évite erreur sur marker inexistant lors cyber=ON
-- ✅ **FIXED** watchSimulationDateTime() fonction manquante ajoutée (critical bug)
-
-**Contenu clé ancien** (toujours présent):
-- Initialisation simulation
-- Polling localStorage
-- Update DOM temps réel
-- Animation compass et cadran
-- Gestion événements
-
----
-
-## Points d'intégration clés
-
-### 1. SVG Compass
-```html
-<!-- Généré par JavaScript -->
-<g id="compass-ticks" class="compass-ticks">
-  <!-- 36 ticks tous les 10° -->
-  <line class="compass-tick" x1="90" y1="0" x2="90" y2="8" />
-  <!-- ... répété -->
-</g>
-
-<!-- Aiguille dynamique (rotate sur cap) -->
-<div id="compass-arrow" class="compass-arrow" style="transform: rotate(10deg);"></div>
-```
-
-### 2. SVG Speed Dial
-```html
-<!-- Arcs piste -->
-<path id="speed-arc-track" class="speed-arc-track" />
-<path id="speed-arc-redzone" class="speed-arc-redzone" />
-
-<!-- Progression animée -->
-<path id="speed-arc-progress" class="speed-arc-progress" />
-<path id="speed-arc-progress-red" class="speed-arc-progress-red" />
-
-<!-- Aiguille et hub -->
-<line id="speed-needle" class="speed-needle" x1="90" y1="90" x2="90" y2="36" />
-<circle class="speed-needle-hub" cx="90" cy="90" r="2.6" />
-```
-
-### 3. Mise à jour temps réel Stabilité
-```javascript
-// Lecture localStorage
-const stabiliteStatus = localStorage.getItem('stabiliteStatus') || 'normal';
-
-// Update DOM
-const element = document.getElementById('stabilite-status');
-element.textContent = stabiliteStatus;
-element.className = `status ${stabiliteStatus} status-main stabilite-value`;
-```
-
----
-
-## Prochaines étapes
-
-### Immédiat (Phase 12)
-- [ ] Tester Panne Cyber ON/OFF - navire disparaît/réapparaît correctement
-- [ ] Valider que speed multiplier accepte valeurs jusqu'à 1000
-- [ ] Confirmer tous les éléments map visibles (hôtels, ports, tempête, triangulation)
-- [ ] Vérifier carburant continue se consommer même navire invisible
-
-### Court terme (Sprint 2)
-- [ ] Ajouter feedback visuel complémentaire en cas Panne Cyber (ex: indicateur rouge sur map)
-- [ ] Implémenter autres types de pannes (GE failure, système auxiliaire, etc.)
-- [ ] Système de récupération des pannes (durée + difficulté)
-- [ ] Historique des pannes cyber dans control.html
-- [ ] Logs d'intrusion/détection
-
-### Moyen terme (Sprint 3)
-- [ ] Programme de sabotage cyber (scénarios prédéfinis)
-- [ ] Hacker interface pour contrôler les pannes (mode adversaire)
-- [ ] Notification/alerte quand panne cyber détectée
-- [ ] Système de mot de passe pour le transpondeur
-
-### Long terme (V2.0)
-- [ ] Multiplayer: attaque cyber en temps réel vs autre navire
-- [ ] Base de données persistante (logs pannes, statistiques)
-- [ ] Mobile app native (React Native)
-- [ ] Mode offline avec Service Workers
-
----
-
-## Checklist de validation post-modification (Phase 11)
-
-Après chaque modification, valider:
-
-```
-[ ] Pas d'erreurs console (F12)
-[ ] localStorage read/write fonctionnel
-[ ] Compass rotation ok (cap change)
-[ ] Speed dial animation fluide (22+ rouge)
-[ ] Stabilité affiche correctement
-[ ] GE boxes couleurs correctes
-[ ] Time-badge visible bottom-right
-[ ] Responsive <980px
-[ ] CSS sans erreurs/warnings
-[ ] Tous les éléments SVG visibles
-[ ] Multiplicateur vitesse: accepte 0.1 à 1000 ✅
-[ ] Hôtels visibles avec icône ✅
-[ ] Panne Cyber ON/OFF fonctionne ✅
-[ ] Navire invisible = continue mouvement ✅
-[ ] Triangulation disparaît quand Cyber ON ✅
-[ ] Réapparaît instantanément quand Cyber OFF ✅
-```
-
----
-
-## FAQ et troubleshooting
-
-### Q: Stabilité n'affiche pas?
-**A**: Vérifier localStorage contient `stabiliteStatus`. Console: `localStorage.getItem('stabiliteStatus')`
-
-### Q: Compass ne tourne pas?
-**A**: Vérifier cap du navire change. Voir console: `console.log(shipCap)` dans updateCompass()
-
-### Q: Cadran vitesse ne s'anime pas?
-**A**: Vérifier w3.org stroke-dashoffset supporté (tous navigateurs modernes). Vérifier CSS transitions activées.
-
-### Q: Couleurs GE pas softées?
-**A**: Vérifier sw.css contient opcaités réduites (0.7, 0.72). Impossible d'override avec localStorage.
-
-### Q: `sw.js` est-il présent?
-**A**: ✅ Oui, `sw.js` est présent dans le workspace. En cas de dysfonctionnement, vérifier son contenu et les erreurs console.
-
-### Q: Multiplicateur vitesse > 50?
-**A**: ✅ Oui depuis Phase 11 - accepte 0.1 à 1000. Modifier `control.js:269` si limite à ajuster.
-
-### Q: Hôtels n'affichent pas l'icône?
-**A**: ✅ Fixé Phase 11 - chemin correct `assets/images/hotel.PNG`. Si 404: hard refresh (Ctrl+Shift+R) + vider cache.
-
-### Q: Panne Cyber ne cache pas le navire?
-**A**: Vérifier `localStorage.getItem("cyberFailure")` = "ON". Vérifier `shipMarkerVisible` variable existe. Reload page + hard refresh si doute.
-
----
-
-## Documentation de référence
-
-### Ressources externes
-- [Leaflet Documentation](https://leafletjs.com/)
-- [MDN CSS Grid](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Grid_Layout)
-- [SVG Animation](https://developer.mozilla.org/en-US/docs/Web/SVG/Tutorial)
-- [localStorage API](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage)
-
-### Équipe
-- **Développeur**: Assistant GitHub Copilot
-- **Client**: Ziad
-- **Lieu projet**: `c:\Users\pc\Desktop\swexploweb`
-
----
-
-**Fin du récapitulatif - À jour au 26 Mars 2026 - Phase 11 Complète**
+### Prochaines étapes
+- [ ] Réponse des joueurs vers le meneur (fil bidirectionnel)
+- [ ] Main courante partagée (plus tard)
+- [ ] Retirer ou protéger le mot de passe SocialRoom présent dans \`Contact.html\` (le dépôt est public)

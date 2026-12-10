@@ -292,6 +292,19 @@
             color: #ef4444;
         }
 
+        .group-link {
+            display: block;
+            text-decoration: none;
+            color: #e2e8f0;
+            cursor: pointer;
+        }
+
+        .group-link p {
+            font-size: 14px;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+
         .advice-section {
             background: rgba(59, 130, 246, 0.15);
             border: 2px solid #3b82f6;
@@ -329,64 +342,20 @@
 
         <div id="message"></div>
 
-        <!-- QR CODES WHATSAPP -->
-        <div class="content" id="qrCodesContainer">
-            <div class="card">
-                <h2>🎯 DECISION</h2>
-                <div class="qr-box" id="qr1">
-                    <div class="qr-box empty">Pas de QR code</div>
-                </div>
-                <div class="qr-upload editable" id="upload1">
-                    <label class="upload-label">
-                        📱 Upload QR Code
-                        <input type="file" accept="image/*" onchange="handleQRUpload(event, 1)">
-                    </label>
-                </div>
-            </div>
-
-            <div class="card">
-                <h2>📊 SITUATION</h2>
-                <div class="qr-box" id="qr2">
-                    <div class="qr-box empty">Pas de QR code</div>
-                </div>
-                <div class="qr-upload editable" id="upload2">
-                    <label class="upload-label">
-                        📱 Upload QR Code
-                        <input type="file" accept="image/*" onchange="handleQRUpload(event, 2)">
-                    </label>
-                </div>
-            </div>
-
-            <div class="card">
+        <!-- ACCÈS AUX GROUPES (messages centralisés dans l'outil) -->
+        <div class="content" style="grid-template-columns: repeat(3, 1fr);">
+            <a class="card group-link" href="categorie.html?c=decision">
+                <h2>🎯 DÉCISION</h2>
+                <p>Ouvrir le fil de messages de votre groupe</p>
+            </a>
+            <a class="card group-link" href="categorie.html?c=situation">
+                <h2>📊 SITUATION / ANTICIPATION</h2>
+                <p>Ouvrir le fil de messages de votre groupe</p>
+            </a>
+            <a class="card group-link" href="categorie.html?c=communication">
                 <h2>💬 COMMUNICATION</h2>
-                <div class="qr-box" id="qr3">
-                    <div class="qr-box empty">Pas de QR code</div>
-                </div>
-                <div class="qr-upload editable" id="upload3">
-                    <label class="upload-label">
-                        📱 Upload QR Code
-                        <input type="file" accept="image/*" onchange="handleQRUpload(event, 3)">
-                    </label>
-                </div>
-            </div>
-
-            <div class="card">
-                <h2>🔮 ANTICIPATION</h2>
-                <div class="qr-box" id="qr4">
-                    <div class="qr-box empty">Pas de QR code</div>
-                </div>
-                <div class="qr-upload editable" id="upload4">
-                    <label class="upload-label">
-                        📱 Upload QR Code
-                        <input type="file" accept="image/*" onchange="handleQRUpload(event, 4)">
-                    </label>
-                </div>
-            </div>
-        </div>
-
-        <!-- CONSEIL WHATSAPP -->
-        <div class="advice-section">
-            💡 <strong>Conseil :</strong> Nous vous conseillons d'utiliser WhatsApp sur votre ordinateur : <a href="https://www.whatsapp.com/" target="_blank">https://www.whatsapp.com/</a>
+                <p>Ouvrir le fil de messages de votre groupe</p>
+            </a>
         </div>
 
         <!-- LINK ET LOGIN -->
@@ -485,18 +454,6 @@
 
         // Afficher les données
         function displayData(data) {
-            // Afficher les QR codes
-            for (let i = 1; i <= 4; i++) {
-                const qrKey = `qr${i}`;
-                const qrBox = document.getElementById(`qr${i}`);
-                
-                if (data[qrKey]) {
-                    qrBox.innerHTML = `<img src="${data[qrKey]}" alt="QR Code ${i}">`;
-                } else {
-                    qrBox.innerHTML = '<div class="qr-box empty">Pas de QR code</div>';
-                }
-            }
-
             // Afficher les infos
             document.getElementById('linkDisplay').innerHTML = `<a href="${data.link}" target="_blank" style="color: #38bdf8; text-decoration: none; cursor: pointer;">${data.link}</a>`;
             document.getElementById('loginDisplay').textContent = data.login;
@@ -506,22 +463,6 @@
             document.getElementById('linkInput').value = data.link;
             document.getElementById('loginInput').value = data.login;
             document.getElementById('passwordInput').value = data.password;
-        }
-
-        // Upload QR code
-        function handleQRUpload(event, number) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const data = loadData();
-                data[`qr${number}`] = e.target.result;  // Stocker en base64
-                saveData(data);
-                displayData(data);
-                showMessage(`QR Code ${number} uploadé avec succès`, 'success');
-            };
-            reader.readAsDataURL(file);
         }
 
         // Activer édition

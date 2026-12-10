@@ -485,3 +485,84 @@ function updateVigilanceLevel() {
     alert("✓ Niveau de vigilance mis à jour : " + levelLabels[level] + "\n(Note: Le stockage est désactivé dans ce navigateur)");
     console.log("Niveau de vigilance mis à jour:", level);
 }
+
+// ===== Messages aux groupes (chat animateur -> groupes) =====
+// Chemin Firebase : messages/<categorie>/<push-id> = { texte, ts }
+var GROUPES_LABELS = {
+    decision: "Décision",
+    situation: "Situation / Anticipation",
+    communication: "Communication"
+};
+
+function sendGroupMessage() {
+    var cat = document.getElementById("msgCategorie").value;
+    var texte = document.getElementById("msgTexte").value.trim();
+    var status = document.getElementById("msgStatus");
+
+    if (!texte) {
+        status.textContent = "Message vide : rien n'a été envoyé.";
+        return;
+    }
+    if (typeof db === "undefined") {
+        status.textContent = "Firebase indisponible : message non envoyé.";
+        return;
+    }
+    db.ref("messages/" + cat).push({ texte: texte, ts: Date.now() })
+        .then(function () {
+            document.getElementById("msgTexte").value = "";
+            status.textContent = "✓ Envoyé au groupe " + GROUPES_LABELS[cat] + " à " + new Date().toLocaleTimeString("fr-FR");
+        })
+        .catch(function (e) {
+            status.textContent = "Erreur d'envoi : " + e.message;
+        });
+}
+
+function clearGroupMessages() {
+    var cat = document.getElementById("msgCategorie").value;
+    var status = document.getElementById("msgStatus");
+    if (typeof db === "undefined") {
+        status.textContent = "Firebase indisponible.";
+        return;
+    }
+    if (!confirm("Effacer tous les messages du groupe " + GROUPES_LABELS[cat] + " ?")) {
+        return;
+    }
+    db.ref("messages/" + cat).remove()
+        .then(function () { status.textContent = "Messages du groupe " + GROUPES_LABELS[cat] + " effacés."; })
+        .catch(function (e) { status.textContent = "Erreur : " + e.message; });
+}
+
+// Historique récent, tous groupes confondus (un écouteur par groupe)
+function startGroupHistory() {
+    if (typeof db === "undefined") return;
+    var historique = document.getElementById("msgHistory");
+    var parGroupe = {};
+    function rendre() {
+        var entrees = [];
+        Object.keys(parGroupe).forEach(function (cat) {
+            parGroupe[cat].forEach(function (e) { entrees.push(e); });
+        });
+        entrees.sort(function (a, b) { return b.ts - a.ts; });
+        historique.innerHTML = "";
+        if (entrees.length === 0) { historique.textContent = "Aucun message envoyé."; return; }
+        entrees.slice(0, 20).forEach(function (e) {
+            var ligne = document.createElement("div");
+            ligne.style.marginBottom = "6px";
+            ligne.textContent = "[" + new Date(e.ts).toLocaleTimeString("fr-FR") + "] " + GROUPES_LABELS[e.cat] + " : " + e.texte;
+            historique.appendChild(ligne);
+        });
+    }
+    Object.keys(GROUPES_LABELS).forEach(function (cat) {
+        db.ref("messages/" + cat).limitToLast(20).on("value", function (snapshot) {
+            var liste = [];
+            snapshot.forEach(function (child) {
+                var v = child.val();
+                if (v && v.texte) liste.push({ cat: cat, texte: v.texte, ts: v.ts || 0 });
+            });
+            parGroupe[cat] = liste;
+            rendre();
+        });
+    });
+}
+
+document.addEventListener("DOMContentLoaded", startGroupHistory);
