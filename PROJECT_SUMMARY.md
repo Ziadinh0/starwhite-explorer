@@ -279,3 +279,21 @@ Les échanges avec les joueurs passent par l'outil, et non plus par WhatsApp per
 - [x] Réponse des joueurs vers le meneur (fil bidirectionnel)
 - [ ] Main courante partagée (plus tard)
 - [ ] Retirer ou protéger le mot de passe SocialRoom présent dans \`Contact.html\` (le dépôt est public)
+
+---
+
+## 13. Accès et URL (ajouté le 11 décembre 2026)
+
+**Côté joueurs** (une seule URL pour la carte) :
+- Carte : `StarwhiteExplorer.html` (à ouvrir dans un premier onglet, avec le bouton 📞 Contact).
+- Contact : `Contact.html` → choix du groupe → login et mot de passe → `categorie.html?c=<groupe>`.
+- Le groupe connecté est mémorisé sur le poste (`groupeConnecte`). Le pop-up de la carte ne montre que les messages de ce groupe.
+- Sans connexion, `categorie.html` renvoie vers `Contact.html?groupe=<groupe>`.
+
+**Côté animateur** :
+- Console : `control.html` (lance la simulation, les scénarios, la vigilance, la cyber, la tempête).
+- Messagerie : `animateur.html`, trois fils (décision en ambre, situation en vert, communication en violet). Un badge indique les réponses non lues.
+
+**Identifiants de groupe (simples, à changer)** : login = nom du groupe ; mot de passe défini dans `Contact.html` (`GROUPES_ACCES`). Le code étant public, c'est une barrière de confort, pas une sécurité.
+
+**Non protégé** : `control.html` et `animateur.html` sont accessibles à qui connaît l'URL. Un joueur qui la trouve peut modifier la simulation et écrire aux groupes.

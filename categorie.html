@@ -20,48 +20,38 @@
 
         .container { max-width: 800px; margin: 0 auto; }
 
-        .back { display: inline-block; margin-bottom: 16px; color: #38bdf8; text-decoration: none; font-size: 14px; }
+        .liens { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 14px; }
+        .liens a { color: #38bdf8; text-decoration: none; }
 
-        .header { margin-bottom: 16px; }
-        .header h1 { font-size: 26px; color: #38bdf8; letter-spacing: 1px; }
+        h1 { font-size: 24px; color: var(--couleur, #38bdf8); letter-spacing: 1px; margin-bottom: 14px; }
 
         .status { font-size: 12px; color: #94a3b8; margin-bottom: 16px; }
         .status.error { color: #f87171; }
 
-        .thread {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            margin-bottom: 24px;
-        }
+        .thread { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
 
-        .bulle {
-            max-width: 80%;
-            padding: 12px 16px;
-            border-radius: 12px;
-            backdrop-filter: blur(12px);
-        }
+        .bulle { max-width: 80%; padding: 12px 16px; border-radius: 12px; }
 
-        /* Messages de l'animateur : à gauche */
+        /* Messages de l'animateur : à gauche, couleur du groupe */
         .bulle.animateur {
             align-self: flex-start;
             background: rgba(15, 23, 42, 0.75);
-            border: 1px solid rgba(56, 189, 248, 0.4);
-            border-left: 4px solid #38bdf8;
+            border: 1px solid var(--couleur, #38bdf8);
+            border-left: 5px solid var(--couleur, #38bdf8);
         }
-        .bulle.animateur.nouveau { border-left-color: #facc15; }
+        .bulle.animateur.nouveau { box-shadow: 0 0 12px color-mix(in srgb, var(--couleur, #38bdf8) 60%, transparent); }
 
         /* Réponses du groupe : à droite */
         .bulle.groupe {
             align-self: flex-end;
-            background: rgba(30, 58, 138, 0.45);
+            background: rgba(51, 65, 85, 0.6);
             border: 1px solid rgba(148, 163, 184, 0.3);
         }
 
         .bulle-meta { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
         .bulle-texte { font-size: 15px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
 
-        .empty {
+        .vide {
             text-align: center;
             color: #94a3b8;
             padding: 30px 16px;
@@ -71,7 +61,7 @@
 
         .composer {
             background: rgba(15, 23, 42, 0.62);
-            border: 1px solid rgba(148, 163, 184, 0.28);
+            border: 2px solid var(--couleur, #38bdf8);
             border-radius: 12px;
             padding: 16px;
             position: sticky;
@@ -95,28 +85,27 @@
         .composer textarea { height: 90px; resize: vertical; }
 
         .composer button {
-            background: linear-gradient(135deg, #38bdf8, #0ea5e9);
-            color: white;
+            background: var(--couleur, #38bdf8);
+            color: #0f172a;
             border: none;
             padding: 10px 20px;
             border-radius: 8px;
-            font-weight: 600;
+            font-weight: 700;
             cursor: pointer;
         }
 
         .composer button:disabled { opacity: 0.5; cursor: default; }
-
-        .composer .envoi-statut { font-size: 12px; color: #94a3b8; margin-left: 12px; }
+        .envoi-statut { font-size: 12px; color: #94a3b8; margin-left: 12px; }
     </style>
 </head>
 <body>
     <div class="container">
-        <a class="back" href="Contact.html?mode=view">← Retour aux contacts</a>
-
-        <div class="header">
-            <h1 id="titre">Messages</h1>
+        <div class="liens">
+            <a href="Contact.html">← Changer de groupe</a>
+            <a href="StarwhiteExplorer.html" target="_blank">Carte</a>
         </div>
 
+        <h1 id="titre">Messages</h1>
         <div class="status" id="statut">Connexion...</div>
 
         <div class="thread" id="fil"></div>
@@ -132,32 +121,32 @@
     </div>
 
     <script>
-        // Catégories autorisées : une URL par groupe
-        // Exemple : categorie.html?c=decision
-        var CATEGORIES = {
-            decision: "Décision",
-            situation: "Situation / Anticipation",
-            communication: "Communication"
+        // Même couleur que dans la messagerie animateur
+        var GROUPES = {
+            decision:      { label: "Décision",                  couleur: "#f59e0b" },
+            situation:     { label: "Situation / Anticipation",  couleur: "#22c55e" },
+            communication: { label: "Communication",             couleur: "#a78bfa" }
         };
 
-        var params = new URLSearchParams(window.location.search);
-        var categorie = params.get("c");
+        var categorie = new URLSearchParams(window.location.search).get("c");
         var titre = document.getElementById("titre");
         var statut = document.getElementById("statut");
         var fil = document.getElementById("fil");
-        var composer = document.getElementById("composer");
 
         var messagesAnimateur = [];
         var reponsesGroupe = [];
-        var dernierVu = Number(localStorage.getItem("lastSeen_" + categorie) || 0);
 
-        if (!CATEGORIES[categorie]) {
+        if (!GROUPES[categorie]) {
             titre.textContent = "Groupe inconnu";
-            statut.textContent = "Lien incorrect. Demandez le bon lien à l'animateur.";
+            statut.textContent = "Lien incorrect. Passez par la page Contact pour choisir votre groupe.";
             statut.classList.add("error");
+        } else if (localStorage.getItem("groupeConnecte") !== categorie) {
+            // Pas connecté à ce groupe : retour à la connexion
+            window.location.replace("Contact.html?groupe=" + categorie);
         } else {
-            titre.textContent = CATEGORIES[categorie];
-            composer.style.display = "block";
+            document.documentElement.style.setProperty("--couleur", GROUPES[categorie].couleur);
+            titre.textContent = GROUPES[categorie].label;
+            document.getElementById("composer").style.display = "block";
             var auteurSauve = localStorage.getItem("auteurGroupe");
             if (auteurSauve) document.getElementById("auteur").value = auteurSauve;
             demarrerEcoute(categorie);
@@ -185,19 +174,17 @@
             fil.innerHTML = "";
             if (tout.length === 0) {
                 var vide = document.createElement("div");
-                vide.className = "empty";
+                vide.className = "vide";
                 vide.textContent = "Aucun message pour le moment.";
                 fil.appendChild(vide);
                 return;
             }
 
-            // Le plus récent en bas, comme une conversation
-            var dernierAnimateur = null;
+            var vu = Number(localStorage.getItem("lastSeen_" + categorie) || 0);
             tout.forEach(function (m) {
-                if (m.type === "animateur") dernierAnimateur = m.ts;
                 var bulle = document.createElement("div");
-                bulle.className = "bulle " + m.type;
-                if (m.type === "animateur" && m.ts > dernierVu) bulle.classList.add("nouveau");
+                bulle.className = "bulle " + (m.type === "animateur" ? "animateur" : "groupe");
+                if (m.type === "animateur" && m.ts > vu) bulle.classList.add("nouveau");
 
                 var meta = document.createElement("div");
                 meta.className = "bulle-meta";
@@ -213,13 +200,10 @@
             });
             fil.lastElementChild.scrollIntoView({ block: "end" });
 
-            // Tous les messages de l'animateur sont vus : on mémorise le plus récent
+            // Les messages de l'animateur sont lus : on mémorise le plus récent
             if (messagesAnimateur.length > 0) {
                 var maxTs = Math.max.apply(null, messagesAnimateur.map(function (m) { return m.ts; }));
-                if (maxTs > dernierVu) {
-                    dernierVu = maxTs;
-                    localStorage.setItem("lastSeen_" + categorie, String(maxTs));
-                }
+                if (maxTs > vu) localStorage.setItem("lastSeen_" + categorie, String(maxTs));
             }
         }
 
@@ -242,6 +226,7 @@
             }, enErreur);
             db.ref("reponses/" + cat).limitToLast(100).on("value", function (snapshot) {
                 reponsesGroupe = nettoyer(snapshot);
+                reponsesGroupe.sort(function (a, b) { return a.ts - b.ts; });
                 afficherFil();
             }, enErreur);
         }
@@ -264,9 +249,7 @@
                     document.getElementById("reponse").value = "";
                     statutEnvoi.textContent = "✓ Envoyé";
                 })
-                .catch(function (e) {
-                    statutEnvoi.textContent = "Erreur : " + e.message;
-                })
+                .catch(function (e) { statutEnvoi.textContent = "Erreur : " + e.message; })
                 .then(function () { bouton.disabled = false; });
         });
     </script>

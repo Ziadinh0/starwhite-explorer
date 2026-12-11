@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Messagerie animateur - Starwhite Explorer</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+
+        h1 { font-size: 22px; color: #38bdf8; margin-bottom: 14px; letter-spacing: 1px; }
+
+        /* Onglets : un par groupe, chacun avec sa couleur */
+        .onglets { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+
+        .onglet {
+            flex: 1;
+            min-width: 180px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 2px solid var(--couleur);
+            background: rgba(15, 23, 42, 0.6);
+            color: var(--couleur);
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 14px;
+            text-align: left;
+        }
+        .onglet.actif { background: var(--couleur); color: #0f172a; }
+        .onglet .badge {
+            display: inline-block;
+            margin-left: 8px;
+            background: #facc15;
+            color: #0f172a;
+            border-radius: 999px;
+            padding: 1px 8px;
+            font-size: 12px;
+        }
+        .onglet.actif .badge { background: #0f172a; color: #facc15; }
+
+        /* Fil de conversation */
+        .fil-wrap {
+            background: rgba(15, 23, 42, 0.62);
+            border: 2px solid var(--couleur);
+            border-radius: 12px;
+            padding: 14px;
+            min-height: 320px;
+            max-height: 55vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .bulle { max-width: 80%; padding: 10px 14px; border-radius: 10px; }
+        .bulle.moi {
+            align-self: flex-end;
+            background: color-mix(in srgb, var(--couleur) 25%, transparent);
+            border: 1px solid var(--couleur);
+        }
+        .bulle.groupe {
+            align-self: flex-start;
+            background: rgba(51, 65, 85, 0.6);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+        }
+        .bulle-meta { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+        .bulle-texte { font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
+
+        .vide { margin: auto; color: #94a3b8; font-size: 14px; }
+
+        /* Saisie */
+        .saisie {
+            margin-top: 12px;
+            display: flex;
+            gap: 10px;
+        }
+        .saisie textarea {
+            flex: 1;
+            height: 70px;
+            resize: vertical;
+            background: rgba(30, 41, 59, 0.6);
+            border: 2px solid var(--couleur);
+            border-radius: 8px;
+            color: #e2e8f0;
+            padding: 10px;
+            font-family: inherit;
+            font-size: 14px;
+        }
+        .saisie button {
+            padding: 0 22px;
+            background: var(--couleur);
+            color: #0f172a;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .saisie button:disabled { opacity: 0.5; cursor: default; }
+
+        .statut { margin-top: 8px; font-size: 12px; color: #94a3b8; min-height: 16px; }
+        .statut.erreur { color: #f87171; }
+
+        .liens { margin-top: 14px; font-size: 12px; }
+        .liens a { color: #38bdf8; margin-right: 14px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📨 Messagerie animateur</h1>
+
+        <div class="onglets" id="onglets"></div>
+
+        <div class="fil-wrap" id="fil"></div>
+
+        <div class="saisie">
+            <textarea id="texte" maxlength="1000" placeholder="Votre message au groupe sélectionné..."></textarea>
+            <button id="envoyer">Envoyer</button>
+        </div>
+        <div class="statut" id="statut">Connexion...</div>
+
+        <div class="liens">
+            <a href="control.html">← Console animateur</a>
+            <a href="StarwhiteExplorer.html" target="_blank">Carte joueurs</a>
+        </div>
+    </div>
+
+    <script>
+        // Trois groupes, trois couleurs
+        var GROUPES = {
+            decision:      { label: "🎯 Décision",               couleur: "#f59e0b" },
+            situation:     { label: "📊 Situation / Anticipation", couleur: "#22c55e" },
+            communication: { label: "💬 Communication",          couleur: "#a78bfa" }
+        };
+        var ORDRE = ["decision", "situation", "communication"];
+
+        var courant = ORDRE[0];
+        var messages = {};   // envois de l'animateur, par groupe
+        var reponses = {};   // réponses des groupes, par groupe
+        var statut = document.getElementById("statut");
+        var fil = document.getElementById("fil");
+        var onglets = document.getElementById("onglets");
+        var texte = document.getElementById("texte");
+
+        // Créer les onglets
+        ORDRE.forEach(function (cat) {
+            var b = document.createElement("button");
+            b.className = "onglet";
+            b.id = "onglet-" + cat;
+            b.style.setProperty("--couleur", GROUPES[cat].couleur);
+            b.innerHTML = GROUPES[cat].label + '<span class="badge" style="display:none"></span>';
+            b.addEventListener("click", function () { choisir(cat); });
+            onglets.appendChild(b);
+        });
+
+        // Un clic sur un onglet = on change de fil
+        function choisir(cat) {
+            courant = cat;
+            ORDRE.forEach(function (c) {
+                var b = document.getElementById("onglet-" + c);
+                b.classList.toggle("actif", c === cat);
+                b.style.setProperty("--couleur", GROUPES[c].couleur);
+            });
+            fil.style.setProperty("--couleur", GROUPES[cat].couleur);
+            texte.style.setProperty("--couleur", GROUPES[cat].couleur);
+            document.querySelector(".saisie button").style.setProperty("--couleur", GROUPES[cat].couleur);
+            // Marquer les réponses de ce groupe comme lues
+            var lues = reponses[cat] || [];
+            if (lues.length) {
+                localStorage.setItem("animLastSeen_" + cat, String(lues[lues.length - 1].ts));
+            }
+            afficher();
+            majBadges();
+        }
+
+        function formater(ts) {
+            return new Date(ts).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        }
+
+        function afficher() {
+            fil.innerHTML = "";
+            var tout = [];
+            (messages[courant] || []).forEach(function (m) { tout.push({ moi: true, texte: m.texte, ts: m.ts, auteur: "Vous" }); });
+            (reponses[courant] || []).forEach(function (r) { tout.push({ moi: false, texte: r.texte, ts: r.ts, auteur: r.auteur || "Groupe" }); });
+            tout.sort(function (a, b) { return a.ts - b.ts; });
+
+            if (tout.length === 0) {
+                var vide = document.createElement("div");
+                vide.className = "vide";
+                vide.textContent = "Aucun échange avec ce groupe pour le moment.";
+                fil.appendChild(vide);
+                return;
+            }
+            tout.forEach(function (m) {
+                var b = document.createElement("div");
+                b.className = "bulle " + (m.moi ? "moi" : "groupe");
+                var meta = document.createElement("div");
+                meta.className = "bulle-meta";
+                meta.textContent = m.auteur + " · " + formater(m.ts);
+                var corps = document.createElement("div");
+                corps.className = "bulle-texte";
+                corps.textContent = m.texte;
+                b.appendChild(meta);
+                b.appendChild(corps);
+                fil.appendChild(b);
+            });
+            fil.scrollTop = fil.scrollHeight;
+        }
+
+        // Badge : nombre de réponses non lues par groupe
+        function majBadges() {
+            ORDRE.forEach(function (cat) {
+                var vu = Number(localStorage.getItem("animLastSeen_" + cat) || 0);
+                var nouvelles = (reponses[cat] || []).filter(function (r) { return r.ts > vu; }).length;
+                var span = document.querySelector("#onglet-" + cat + " .badge");
+                if (cat === courant) nouvelles = 0; // déjà affiché
+                span.style.display = nouvelles > 0 ? "inline-block" : "none";
+                span.textContent = nouvelles;
+            });
+        }
+
+        function lire(snapshot) {
+            var liste = [];
+            snapshot.forEach(function (child) {
+                var v = child.val();
+                if (v && v.texte) liste.push({ texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "" });
+            });
+            liste.sort(function (a, b) { return a.ts - b.ts; });
+            return liste;
+        }
+
+        function demarrer() {
+            if (typeof db === "undefined") {
+                statut.textContent = "Firebase indisponible.";
+                statut.classList.add("erreur");
+                return;
+            }
+            var enErreur = function (e) {
+                statut.textContent = "Erreur de lecture : " + e.message;
+                statut.classList.add("erreur");
+            };
+            ORDRE.forEach(function (cat) {
+                db.ref("messages/" + cat).limitToLast(100).on("value", function (s) {
+                    messages[cat] = lire(s);
+                    if (cat === courant) afficher();
+                    statut.textContent = "Connecté.";
+                    statut.classList.remove("erreur");
+                }, enErreur);
+                db.ref("reponses/" + cat).limitToLast(100).on("value", function (s) {
+                    reponses[cat] = lire(s);
+                    if (cat === courant) afficher();
+                    majBadges();
+                }, enErreur);
+            });
+        }
+
+        document.getElementById("envoyer").addEventListener("click", function () {
+            var bouton = this;
+            var t = texte.value.trim();
+            if (!t) { statut.textContent = "Message vide."; return; }
+            if (typeof db === "undefined") { statut.textContent = "Firebase indisponible : message non envoyé."; return; }
+            bouton.disabled = true;
+            db.ref("messages/" + courant).push({ texte: t, ts: Date.now() })
+                .then(function () {
+                    texte.value = "";
+                    statut.textContent = "✓ Envoyé à " + GROUPES[courant].label;
+                })
+                .catch(function (e) {
+                    statut.textContent = "Erreur d'envoi : " + e.message;
+                    statut.classList.add("erreur");
+                })
+                .then(function () { bouton.disabled = false; });
+        });
+
+        choisir(courant);
+        demarrer();
+    </script>
+</body>
+</html>

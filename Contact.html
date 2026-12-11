@@ -342,20 +342,39 @@
 
         <div id="message"></div>
 
-        <!-- ACCÈS AUX GROUPES (messages centralisés dans l'outil) -->
+        <!-- CHOIX DU GROUPE -->
         <div class="content" style="grid-template-columns: repeat(3, 1fr);">
-            <a class="card group-link" href="categorie.html?c=decision">
+            <div class="card group-link" onclick="choisirGroupe('decision')">
                 <h2>🎯 DÉCISION</h2>
-                <p>Ouvrir le fil de messages de votre groupe</p>
-            </a>
-            <a class="card group-link" href="categorie.html?c=situation">
+                <p>Se connecter à la messagerie de votre groupe</p>
+            </div>
+            <div class="card group-link" onclick="choisirGroupe('situation')">
                 <h2>📊 SITUATION / ANTICIPATION</h2>
-                <p>Ouvrir le fil de messages de votre groupe</p>
-            </a>
-            <a class="card group-link" href="categorie.html?c=communication">
+                <p>Se connecter à la messagerie de votre groupe</p>
+            </div>
+            <div class="card group-link" onclick="choisirGroupe('communication')">
                 <h2>💬 COMMUNICATION</h2>
-                <p>Ouvrir le fil de messages de votre groupe</p>
-            </a>
+                <p>Se connecter à la messagerie de votre groupe</p>
+            </div>
+        </div>
+
+        <!-- CONNEXION AU GROUPE -->
+        <div class="info-section" id="groupeLogin" style="display: none;">
+            <h2>Connexion : <span id="groupeLoginNom"></span></h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <label>Login</label>
+                    <input type="text" id="groupeLoginId" autocomplete="username" style="display: block;">
+                </div>
+                <div class="info-item">
+                    <label>Mot de passe</label>
+                    <input type="password" id="groupeLoginMdp" autocomplete="current-password" style="display: block;">
+                </div>
+            </div>
+            <div class="button-group">
+                <button class="btn btn-save" onclick="connecterGroupe()">Entrer</button>
+            </div>
+            <div id="groupeLoginMsg" style="margin-top: 12px; font-size: 14px; color: #f87171;"></div>
         </div>
 
         <!-- LINK ET LOGIN -->
@@ -537,6 +556,45 @@
 
         // Initialiser
         document.addEventListener('DOMContentLoaded', initPage);
-    </script>
+    
+        // ===== Choix du groupe et connexion simple =====
+        // Login = nom du groupe. Barrière simple, pas une sécurité réelle (le code est public).
+        var GROUPES_ACCES = {
+            decision:      { label: '🎯 Décision',                 login: 'decision',      mdp: 'decision26' },
+            situation:     { label: '📊 Situation / Anticipation', login: 'situation',     mdp: 'situation26' },
+            communication: { label: '💬 Communication',            login: 'communication', mdp: 'communication26' }
+        };
+        var groupeChoisi = null;
+
+        function choisirGroupe(cat) {
+            groupeChoisi = cat;
+            document.getElementById('groupeLoginNom').textContent = GROUPES_ACCES[cat].label;
+            document.getElementById('groupeLoginId').value = '';
+            document.getElementById('groupeLoginMdp').value = '';
+            document.getElementById('groupeLoginMsg').textContent = '';
+            document.getElementById('groupeLogin').style.display = 'block';
+            document.getElementById('groupeLoginId').focus();
+        }
+
+        function connecterGroupe() {
+            var msg = document.getElementById('groupeLoginMsg');
+            if (!groupeChoisi) return;
+            var g = GROUPES_ACCES[groupeChoisi];
+            var login = document.getElementById('groupeLoginId').value.trim().toLowerCase();
+            var mdp = document.getElementById('groupeLoginMdp').value;
+            if (login === g.login && mdp === g.mdp) {
+                localStorage.setItem('groupeConnecte', groupeChoisi);
+                window.location.href = 'categorie.html?c=' + groupeChoisi;
+            } else {
+                msg.textContent = 'Login ou mot de passe incorrect.';
+            }
+        }
+
+        // Ouverture directe depuis la carte ou un lien : Contact.html?groupe=decision
+        (function () {
+            var g = new URLSearchParams(window.location.search).get('groupe');
+            if (GROUPES_ACCES[g]) choisirGroupe(g);
+        })();
+</script>
 </body>
 </html>

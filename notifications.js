@@ -10,7 +10,8 @@
 
     if (typeof db === "undefined") return;
 
-    var filtre = new URLSearchParams(window.location.search).get("c");
+    // Groupe : paramètre ?c= ou, à défaut, le groupe connecté sur ce poste (Contact.html)
+    var filtre = new URLSearchParams(window.location.search).get("c") || localStorage.getItem("groupeConnecte");
     var categories = (filtre && CATEGORIES[filtre]) ? [filtre] : Object.keys(CATEGORIES);
 
     // En attente d'affichage : { categorie: [messages non lus] }
