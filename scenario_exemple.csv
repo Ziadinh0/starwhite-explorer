@@ -1,0 +1,5 @@
+delta_min,groupe,type,emetteur,photo,message
+0,situation,bateau,,capitaine,Capitaine : nous quittons le port avec un retard de 20 minutes.
+5,communication,partie,Autorités portuaires,,Le port demande une confirmation de l'heure d'accostage.
+12,decision,bateau,,securite,Sécurité : un passager signale une odeur de fumée au pont 5.
+20,situation,bateau,,mecanicien,Mécanique : le groupe électrogène 4 passe en maintenance.

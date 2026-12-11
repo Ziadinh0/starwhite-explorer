@@ -49,6 +49,7 @@
         }
 
         .bulle-meta { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+        .avatar { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; border: 2px solid var(--couleur, #38bdf8); margin-bottom: 8px; display: block; }
         .bulle-texte { font-size: 15px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
 
         .vide {
@@ -160,14 +161,17 @@
             var liste = [];
             snapshot.forEach(function (child) {
                 var v = child.val();
-                if (v && v.texte) liste.push({ texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "" });
+                if (v && v.texte) liste.push({ texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "", emetteur: v.emetteur || null });
             });
             return liste;
         }
 
         function afficherFil() {
             var tout = [];
-            messagesAnimateur.forEach(function (m) { tout.push({ type: "animateur", texte: m.texte, ts: m.ts, auteur: "Animateur" }); });
+            messagesAnimateur.forEach(function (m) {
+                var em = m.emetteur || {};
+                tout.push({ type: "animateur", texte: m.texte, ts: m.ts, auteur: em.nom || "Animateur", photo: em.photo || "" });
+            });
             reponsesGroupe.forEach(function (r) { tout.push({ type: "groupe", texte: r.texte, ts: r.ts, auteur: r.auteur || "Votre groupe" }); });
             tout.sort(function (a, b) { return a.ts - b.ts; });
 
@@ -189,12 +193,20 @@
                 var meta = document.createElement("div");
                 meta.className = "bulle-meta";
                 meta.textContent = m.auteur + " · " + formaterDate(m.ts);
+                bulle.appendChild(meta);
+
+                if (m.photo) {
+                    var img = document.createElement("img");
+                    img.src = encodeURI(m.photo);
+                    img.alt = m.auteur;
+                    img.className = "avatar";
+                    bulle.appendChild(img);
+                }
 
                 var texte = document.createElement("div");
                 texte.className = "bulle-texte";
                 texte.textContent = m.texte;
 
-                bulle.appendChild(meta);
                 bulle.appendChild(texte);
                 fil.appendChild(bulle);
             });
