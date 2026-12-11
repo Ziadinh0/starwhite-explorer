@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "simulation": { ".read": true, ".write": true },
+    "messages":   { ".read": true, ".write": true },
+    "reponses":   { ".read": true, ".write": true },
+    "exercice":   { ".read": true, ".write": true }
+  }
+}

@@ -1,4 +1,4 @@
-// Messagerie animateur : fils par groupe, scénario CSV, horloge d'exercice, messages impro
+// Messagerie animateur : les trois fils côte à côte, scénario CSV, horloge d'exercice
 // Chemins Firebase :
 //   messages/<groupe>/<id>  = { texte, ts, emetteur: { type, nom, photo? } }
 //   reponses/<groupe>/<id>  = { texte, ts, auteur }
@@ -16,21 +16,21 @@
     // Équipage : photos de la capitainerie (dossier assets/Capitainerie/Equipage)
     var PHOTO_DIR = "assets/Capitainerie/Equipage/";
     var EQUIPAGE = {
-        capitaine:   { nom: "Capitaine Serena Melani", role: "Capitaine",                     photo: "Capitaine Serena MELANI.png" },
-        navigation:  { nom: "Alex Nuzzo",              role: "Officier de navigation / radio", photo: "Officier de navigation - Radio  Alex NUZZO.png" },
-        sante:       { nom: "Dr Claire Genève",        role: "Officier de santé",             photo: "Officier de santé - Dr Claire GENEVE.png" },
-        mecanicien:  { nom: "Rob Briffa",              role: "Officier mécanicien",           photo: "Officier mécanicien - Rob BRIFFA.png" },
+        capitaine:   { nom: "Capitaine Serena Melani", role: "Capitaine",                        photo: "Capitaine Serena MELANI.png" },
+        navigation:  { nom: "Alex Nuzzo",              role: "Officier de navigation / radio",   photo: "Officier de navigation - Radio  Alex NUZZO.png" },
+        sante:       { nom: "Dr Claire Genève",        role: "Officier de santé",                photo: "Officier de santé - Dr Claire GENEVE.png" },
+        mecanicien:  { nom: "Rob Briffa",              role: "Officier mécanicien",              photo: "Officier mécanicien - Rob BRIFFA.png" },
         hospitalite: { nom: "Veerle Boulanger",        role: "Officier chargé de l'hospitalité", photo: "Officier chargé de l'hospitalité - Veerle BOULANGER.png" },
-        securite:    { nom: "Fiona Farquad",           role: "Officier de sécurité",          photo: "Officier de sécurité - Fiona FARQUAD.png" },
-        chefs:       { nom: "Les 4 Chefs",             role: "Cuisine",                       photo: "Les 4 Chefs (cuisine) Chefs, Atche, Trap, Dalloz et Marinelli.png" }
+        securite:    { nom: "Fiona Farquad",           role: "Officier de sécurité",             photo: "Officier de sécurité - Fiona FARQUAD.png" },
+        chefs:       { nom: "Les 4 Chefs",             role: "Cuisine",                          photo: "Les 4 Chefs (cuisine) Chefs, Atche, Trap, Dalloz et Marinelli.png" }
     };
 
     var etat = {
-        courant: ORDRE[0],
         messages: {},    // par groupe : envois de l'animateur
         reponses: {},    // par groupe : réponses des joueurs
-        debut: null,     // timestamp de départ
-        programme: [],   // lignes du scénario : { id, delta, groupe, type, emetteur, photo, message }
+        colonnes: {},    // par groupe : éléments DOM du fil
+        debut: null,
+        programme: [],   // { id, delta, groupe, type, emetteur, photo, message }
         envoyes: {}      // id -> timestamp d'envoi
     };
 
@@ -47,130 +47,164 @@
     }
     function setStatut(el, texte, erreur) {
         el.textContent = texte;
-        el.style.color = erreur ? "#f87171" : "#94a3b8";
+        el.classList.toggle("erreur", !!erreur);
     }
-    function photoUrl(cle) {
-        var c = EQUIPAGE[cle];
-        return c ? encodeURI(PHOTO_DIR + c.photo) : "";
+    function lastSeenKey(cat) { return "animLastSeen_" + cat; }
+    function lastSeen(cat) { return Number(localStorage.getItem(lastSeenKey(cat)) || 0); }
+
+    // ---------- Construction des trois fils ----------
+    function creerColonnes() {
+        var zone = $("colonnes");
+        ORDRE.forEach(function (cat) {
+            var col = document.createElement("section");
+            col.className = "colonne";
+            col.style.setProperty("--couleur", GROUPES[cat].couleur);
+
+            var entete = document.createElement("div");
+            entete.className = "colonne-entete";
+            var titre = document.createElement("span");
+            titre.textContent = GROUPES[cat].label;
+            var nb = document.createElement("span");
+            nb.className = "nb";
+            entete.appendChild(titre);
+            entete.appendChild(nb);
+
+            var fil = document.createElement("div");
+            fil.className = "fil";
+
+            var composer = document.createElement("div");
+            composer.className = "composer";
+            composer.innerHTML =
+                '<div class="ligne">' +
+                  '<select class="type">' +
+                    '<option value="bateau">Le bateau (photo)</option>' +
+                    '<option value="partie">Autre partie prenante</option>' +
+                  '</select>' +
+                  '<div class="bloc-bateau">' +
+                    '<select class="equipage"></select>' +
+                    '<img class="apercu" alt="">' +
+                  '</div>' +
+                  '<div class="bloc-partie" style="display:none">' +
+                    '<input type="text" class="nom-partie" maxlength="60" placeholder="Nom (ex : Autorités portuaires)">' +
+                  '</div>' +
+                '</div>' +
+                '<textarea class="texte" maxlength="1000" placeholder="Message ou réponse..."></textarea>' +
+                '<div class="ligne">' +
+                  '<button class="envoyer">Envoyer</button>' +
+                  '<span class="statut"></span>' +
+                '</div>';
+
+            col.appendChild(entete);
+            col.appendChild(fil);
+            col.appendChild(composer);
+            zone.appendChild(col);
+
+            var refs = {
+                col: col, nb: nb, fil: fil,
+                type: composer.querySelector(".type"),
+                equipage: composer.querySelector(".equipage"),
+                apercu: composer.querySelector(".apercu"),
+                blocBateau: composer.querySelector(".bloc-bateau"),
+                blocPartie: composer.querySelector(".bloc-partie"),
+                nomPartie: composer.querySelector(".nom-partie"),
+                texte: composer.querySelector(".texte"),
+                envoyer: composer.querySelector(".envoyer"),
+                statut: composer.querySelector(".statut")
+            };
+            etat.colonnes[cat] = refs;
+
+            Object.keys(EQUIPAGE).forEach(function (cle) {
+                var o = document.createElement("option");
+                o.value = cle;
+                o.textContent = EQUIPAGE[cle].nom + " — " + EQUIPAGE[cle].role;
+                refs.equipage.appendChild(o);
+            });
+
+            refs.type.addEventListener("change", function () { majTypeEmetteur(cat); });
+            refs.equipage.addEventListener("change", function () { majApercu(cat); });
+            refs.envoyer.addEventListener("click", function () { envoyerImpro(cat); });
+            refs.texte.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) envoyerImpro(cat);
+            });
+            // Regarder un fil = les réponses sont lues
+            col.addEventListener("focusin", function () { marquerLu(cat); });
+            col.addEventListener("click", function () { marquerLu(cat); });
+
+            majTypeEmetteur(cat);
+            majApercu(cat);
+        });
     }
 
-    // ---------- Émetteur (composer) ----------
-    function emetteurComposer() {
-        if ($("typeEmetteur").value === "bateau") {
-            var cle = $("selectEquipage").value;
-            var c = EQUIPAGE[cle];
-            return { type: "bateau", nom: c.nom, photo: c.photo ? PHOTO_DIR + c.photo : "" };
+    function majTypeEmetteur(cat) {
+        var r = etat.colonnes[cat];
+        var bateau = r.type.value === "bateau";
+        r.blocBateau.style.display = bateau ? "flex" : "none";
+        r.blocPartie.style.display = bateau ? "none" : "block";
+    }
+
+    function majApercu(cat) {
+        var r = etat.colonnes[cat];
+        var c = EQUIPAGE[r.equipage.value];
+        r.apercu.src = c ? encodeURI(PHOTO_DIR + c.photo) : "";
+        r.apercu.style.display = c ? "block" : "none";
+        r.apercu.alt = c ? c.nom : "";
+    }
+
+    function emetteurColonne(cat) {
+        var r = etat.colonnes[cat];
+        if (r.type.value === "bateau") {
+            var c = EQUIPAGE[r.equipage.value];
+            return { type: "bateau", nom: c.nom, photo: PHOTO_DIR + c.photo };
         }
-        return { type: "partie", nom: $("nomPartie").value.trim() || "Partie prenante" };
+        return { type: "partie", nom: r.nomPartie.value.trim() || "Partie prenante" };
     }
 
     function emetteurLigne(ligne) {
         if (ligne.type === "bateau") {
             var c = EQUIPAGE[ligne.photo];
-            return {
-                type: "bateau",
-                nom: ligne.emetteur || (c ? c.nom : "Le bateau"),
-                photo: c ? PHOTO_DIR + c.photo : ""
-            };
+            return { type: "bateau", nom: ligne.emetteur || (c ? c.nom : "Le bateau"), photo: c ? PHOTO_DIR + c.photo : "" };
         }
         return { type: "partie", nom: ligne.emetteur };
     }
 
-    function majApercu() {
-        var cle = $("selectEquipage").value;
-        var img = $("apercuPhoto");
-        var url = photoUrl(cle);
-        img.src = url;
-        img.style.display = url ? "block" : "none";
-        img.alt = EQUIPAGE[cle] ? EQUIPAGE[cle].nom : "";
+    function marquerLu(cat) {
+        var liste = etat.reponses[cat] || [];
+        if (liste.length) {
+            var max = liste[liste.length - 1].ts;
+            if (max > lastSeen(cat)) localStorage.setItem(lastSeenKey(cat), String(max));
+        }
+        majNouveaux(cat);
     }
 
-    function remplirEquipage() {
-        var sel = $("selectEquipage");
-        Object.keys(EQUIPAGE).forEach(function (cle) {
-            var o = document.createElement("option");
-            o.value = cle;
-            o.textContent = EQUIPAGE[cle].nom + " — " + EQUIPAGE[cle].role;
-            sel.appendChild(o);
-        });
-        sel.addEventListener("change", majApercu);
-        majApercu();
-    }
-
-    function majTypeEmetteur() {
-        var bateau = $("typeEmetteur").value === "bateau";
-        $("blocBateau").style.display = bateau ? "flex" : "none";
-        $("blocPartie").style.display = bateau ? "none" : "block";
-    }
-
-    // ---------- Onglets et fils ----------
-    function creerOnglets() {
-        var zone = $("onglets");
-        ORDRE.forEach(function (cat) {
-            var b = document.createElement("button");
-            b.className = "onglet";
-            b.id = "onglet-" + cat;
-            b.style.setProperty("--couleur", GROUPES[cat].couleur);
-            b.innerHTML = GROUPES[cat].label + '<span class="badge" style="display:none"></span>';
-            b.addEventListener("click", function () { choisir(cat); });
-            zone.appendChild(b);
-        });
-    }
-
-    function choisir(cat) {
-        etat.courant = cat;
-        ORDRE.forEach(function (c) {
-            var b = $("onglet-" + c);
-            b.classList.toggle("actif", c === cat);
-        });
-        var couleur = GROUPES[cat].couleur;
-        document.documentElement.style.setProperty("--couleur-courante", couleur);
-        // Les réponses affichées sont considérées comme lues
-        var lues = etat.reponses[cat] || [];
-        if (lues.length) localStorage.setItem("animLastSeen_" + cat, String(lues[lues.length - 1].ts));
-        afficherFil();
-        majBadges();
-    }
-
-    function majBadges() {
-        ORDRE.forEach(function (cat) {
-            var vu = Number(localStorage.getItem("animLastSeen_" + cat) || 0);
-            var nouvelles = (etat.reponses[cat] || []).filter(function (r) { return r.ts > vu; }).length;
-            if (cat === etat.courant) nouvelles = 0;
-            var span = document.querySelector("#onglet-" + cat + " .badge");
-            span.style.display = nouvelles > 0 ? "inline-block" : "none";
-            span.textContent = nouvelles;
-        });
-    }
-
-    function afficherFil() {
-        var fil = $("fil");
+    // ---------- Affichage des fils ----------
+    function afficherFil(cat) {
+        var r = etat.colonnes[cat];
+        var fil = r.fil;
+        var vu = lastSeen(cat);
         fil.innerHTML = "";
-        var cat = etat.courant;
+
         var tout = [];
         (etat.messages[cat] || []).forEach(function (m) { tout.push({ moi: true, m: m, ts: m.ts }); });
-        (etat.reponses[cat] || []).forEach(function (r) { tout.push({ moi: false, m: r, ts: r.ts }); });
+        (etat.reponses[cat] || []).forEach(function (x) { tout.push({ moi: false, m: x, ts: x.ts }); });
         tout.sort(function (a, b) { return a.ts - b.ts; });
 
         if (tout.length === 0) {
             var vide = document.createElement("div");
             vide.className = "vide";
-            vide.textContent = "Aucun échange avec ce groupe pour le moment.";
+            vide.textContent = "Aucun échange pour le moment.";
             fil.appendChild(vide);
-            return;
         }
 
         tout.forEach(function (x) {
             var b = document.createElement("div");
             b.className = "bulle " + (x.moi ? "moi" : "groupe");
+            if (!x.moi && x.ts > vu) b.classList.add("nouveau");
 
             var meta = document.createElement("div");
             meta.className = "bulle-meta";
-            if (x.moi) {
-                meta.textContent = (x.m.emetteur && x.m.emetteur.nom ? x.m.emetteur.nom : "Animateur") + " · " + heure(x.ts);
-            } else {
-                meta.textContent = (x.m.auteur || "Groupe") + " · " + heure(x.ts);
-            }
+            meta.textContent = x.moi
+                ? (x.m.emetteur && x.m.emetteur.nom ? x.m.emetteur.nom : "Animateur") + " · " + heure(x.ts)
+                : (x.m.auteur || "Joueurs") + " · " + heure(x.ts);
             b.appendChild(meta);
 
             if (x.moi && x.m.emetteur && x.m.emetteur.photo) {
@@ -190,21 +224,30 @@
                 var rep = document.createElement("button");
                 rep.className = "repondre";
                 rep.textContent = "↩ Répondre";
-                rep.addEventListener("click", function () { repondre(x.m); });
+                rep.addEventListener("click", function () { repondre(cat, x.m); });
                 b.appendChild(rep);
             }
             fil.appendChild(b);
         });
         fil.scrollTop = fil.scrollHeight;
+        majNouveaux(cat);
     }
 
-    function repondre(reponse) {
+    function majNouveaux(cat) {
+        var vu = lastSeen(cat);
+        var n = (etat.reponses[cat] || []).filter(function (x) { return x.ts > vu; }).length;
+        etat.colonnes[cat].nb.textContent = n > 0 ? n + " nouvelle(s) réponse(s)" : "";
+    }
+
+    function repondre(cat, reponse) {
+        var r = etat.colonnes[cat];
         var extrait = reponse.texte.length > 80 ? reponse.texte.slice(0, 80) + "…" : reponse.texte;
-        $("texte").value = "En réponse à « " + extrait + " » : ";
-        $("texte").focus();
+        r.texte.value = "En réponse à « " + extrait + " » : ";
+        r.texte.focus();
+        marquerLu(cat);
     }
 
-    // ---------- Firebase : messages et réponses ----------
+    // ---------- Firebase : messages, réponses, exercice ----------
     function lire(snapshot) {
         var liste = [];
         snapshot.forEach(function (child) {
@@ -216,20 +259,22 @@
     }
 
     function demarrerEcoutes() {
-        if (typeof db === "undefined") { setStatut($("statut"), "Firebase indisponible.", true); return; }
-        var enErreur = function (e) { setStatut($("statut"), "Erreur de lecture : " + e.message, true); };
+        if (typeof db === "undefined") {
+            ORDRE.forEach(function (cat) { setStatut(etat.colonnes[cat].statut, "Firebase indisponible.", true); });
+            return;
+        }
         ORDRE.forEach(function (cat) {
+            var enErreur = function (e) { setStatut(etat.colonnes[cat].statut, "Lecture impossible : " + e.message, true); };
             db.ref("messages/" + cat).limitToLast(100).on("value", function (s) {
                 etat.messages[cat] = lire(s);
-                if (cat === etat.courant) afficherFil();
-                setStatut($("statut"), "Connecté.", false);
+                afficherFil(cat);
             }, enErreur);
             db.ref("reponses/" + cat).limitToLast(100).on("value", function (s) {
                 etat.reponses[cat] = lire(s);
-                if (cat === etat.courant) afficherFil();
-                majBadges();
+                afficherFil(cat);
             }, enErreur);
         });
+        var enErreurExo = function (e) { setStatut($("csvStatut"), "Lecture du scénario impossible : " + e.message, true); };
         db.ref("exercice").on("value", function (s) {
             var v = s.val() || {};
             etat.debut = v.debut || null;
@@ -239,39 +284,33 @@
             Object.keys(p).forEach(function (id) {
                 var l = p[id] || {};
                 etat.programme.push({
-                    id: id,
-                    delta: Number(l.delta),
-                    groupe: l.groupe,
-                    type: l.type,
-                    emetteur: l.emetteur || "",
-                    photo: l.photo || "",
-                    message: l.message || ""
+                    id: id, delta: Number(l.delta), groupe: l.groupe, type: l.type,
+                    emetteur: l.emetteur || "", photo: l.photo || "", message: l.message || ""
                 });
             });
             majBoutonDebut();
             rendreProgramme();
-        });
+        }, enErreurExo);
     }
 
     function envoyerMessage(groupe, texte, emetteur) {
         return db.ref("messages/" + groupe).push({ texte: texte, ts: Date.now(), emetteur: emetteur });
     }
 
-    // ---------- Envoi impro ----------
-    function envoyerImpro() {
-        var texte = $("texte").value.trim();
-        var statut = $("statut");
-        if (!texte) { setStatut(statut, "Message vide.", true); return; }
-        if (typeof db === "undefined") { setStatut(statut, "Firebase indisponible : message non envoyé.", true); return; }
-        var bouton = $("envoyer");
-        bouton.disabled = true;
-        envoyerMessage(etat.courant, texte, emetteurComposer())
+    // ---------- Envoi impro depuis un fil ----------
+    function envoyerImpro(cat) {
+        var r = etat.colonnes[cat];
+        var texte = r.texte.value.trim();
+        if (!texte) { setStatut(r.statut, "Message vide.", true); return; }
+        if (typeof db === "undefined") { setStatut(r.statut, "Firebase indisponible : non envoyé.", true); return; }
+        r.envoyer.disabled = true;
+        envoyerMessage(cat, texte, emetteurColonne(cat))
             .then(function () {
-                $("texte").value = "";
-                setStatut(statut, "✓ Envoyé à " + GROUPES[etat.courant].label, false);
+                r.texte.value = "";
+                setStatut(r.statut, "✓ Envoyé à " + heure(Date.now()), false);
             })
-            .catch(function (e) { setStatut(statut, "Erreur d'envoi : " + e.message, true); })
-            .then(function () { bouton.disabled = false; });
+            .catch(function (e) { setStatut(r.statut, "Envoi refusé : " + e.message, true); })
+            .then(function () { r.envoyer.disabled = false; });
     }
 
     // ---------- Exercice : départ ----------
@@ -284,10 +323,10 @@
 
     function demarrerExercice() {
         if (etat.debut) return;
-        if (!confirm("Lancer l'exercice maintenant ? Le message « L'exercice débute » part dans les trois groupes.")) return;
-        var statut = $("statut");
+        if (!confirm("Lancer l'exercice maintenant ? Le message « L'exercice débute » part dans les trois fils.")) return;
+        var statut = $("csvStatut");
         var t = Date.now();
-        var emetteur = emetteurComposer();
+        var emetteur = { type: "partie", nom: "Organisation de l'exercice" };
         db.ref("exercice/debut").set(t)
             .then(function () {
                 return Promise.all(ORDRE.map(function (cat) {
@@ -299,16 +338,14 @@
     }
 
     function reinitialiserDepart() {
-        if (!confirm("Remettre le départ à zéro ? Les envois déjà faits seront effacés du suivi (les messages restent dans les fils).")) return;
+        if (!confirm("Remettre le départ à zéro ? Le suivi des envois sera effacé (les messages restent dans les fils).")) return;
         db.ref("exercice").update({ debut: null, envoyes: null })
             .then(function () { setStatut($("csvStatut"), "Départ réinitialisé.", false); })
             .catch(function (e) { setStatut($("csvStatut"), "Erreur : " + e.message, true); });
     }
 
     // ---------- Programme : état, rendu, envoi ----------
-    function dueTs(ligne) {
-        return etat.debut + ligne.delta * 60000;
-    }
+    function dueTs(ligne) { return etat.debut + ligne.delta * 60000; }
 
     function statutLigne(ligne, maintenant) {
         if (etat.envoyes[ligne.id]) return { code: "envoye", texte: "Envoyé à " + heure(etat.envoyes[ligne.id]) };
@@ -322,17 +359,16 @@
         var corps = $("programmeCorps");
         var maintenant = Date.now();
         corps.innerHTML = "";
-
         $("chrono").textContent = etat.debut ? "Temps écoulé : " + duree(maintenant - etat.debut) : "Exercice non démarré";
 
         if (etat.programme.length === 0) {
-            var vide = document.createElement("tr");
-            var td = document.createElement("td");
-            td.colSpan = 7;
-            td.className = "vide";
-            td.textContent = "Aucun scénario chargé. Importez un fichier CSV.";
-            vide.appendChild(td);
-            corps.appendChild(vide);
+            var tr0 = document.createElement("tr");
+            var td0 = document.createElement("td");
+            td0.colSpan = 7;
+            td0.className = "vide";
+            td0.textContent = "Aucun scénario chargé. Importez un fichier CSV.";
+            tr0.appendChild(td0);
+            corps.appendChild(tr0);
             $("btnDusTous").style.display = "none";
             return;
         }
@@ -344,14 +380,13 @@
 
             var tr = document.createElement("tr");
             tr.className = "ligne-" + st.code;
-            var cellules = [
+            [
                 etat.debut ? "+" + l.delta + " min" : l.delta + " min",
                 etat.debut ? heure(dueTs(l)) : "—",
                 GROUPES[l.groupe] ? GROUPES[l.groupe].label : l.groupe,
                 l.emetteur || (l.type === "partie" ? "Partie prenante" : "Le bateau"),
                 l.message
-            ];
-            cellules.forEach(function (c) {
+            ].forEach(function (c) {
                 var td = document.createElement("td");
                 td.textContent = c;
                 if (c === l.message) td.title = l.message;
@@ -380,8 +415,7 @@
     }
 
     function envoyerLigne(ligne) {
-        if (!etat.debut) return;
-        if (typeof db === "undefined") { setStatut($("csvStatut"), "Firebase indisponible.", true); return; }
+        if (!etat.debut) return Promise.resolve();
         var t = Date.now();
         return envoyerMessage(ligne.groupe, ligne.message, emetteurLigne(ligne))
             .then(function () { return db.ref("exercice/envoyes/" + ligne.id).set(t); })
@@ -393,13 +427,12 @@
         var dus = etat.programme.filter(function (l) {
             return !etat.envoyes[l.id] && etat.debut && maintenant >= dueTs(l);
         }).sort(function (a, b) { return a.delta - b.delta; });
-        // Envoi séquentiel pour garder l'ordre du scénario
         dus.reduce(function (p, l) { return p.then(function () { return envoyerLigne(l); }); }, Promise.resolve())
             .then(function () { setStatut($("csvStatut"), dus.length + " message(s) envoyé(s).", false); });
     }
 
     // ---------- Import CSV ----------
-    // Colonnes attendues : delta_min ; groupe ; type ; emetteur ; photo ; message
+    // Colonnes : delta_min ; groupe ; type ; emetteur ; photo ; message
     function importerCsv(fichier) {
         var statut = $("csvStatut");
         setStatut(statut, "Lecture du fichier...", false);
@@ -417,7 +450,7 @@
                 if (erreurs.length) { setStatut(statut, "Fichier refusé : " + erreurs.join(", "), true); return; }
 
                 res.data.forEach(function (r, i) {
-                    var n = i + 2; // numéro de ligne dans le fichier (en-tête = ligne 1)
+                    var n = i + 2;
                     var delta = parseFloat(String(r.delta_min || "").replace(",", "."));
                     var groupe = String(r.groupe || "").trim().toLowerCase();
                     var type = String(r.type || "").trim().toLowerCase();
@@ -431,25 +464,24 @@
                     if (!message) erreurs.push("ligne " + n + " : message vide");
                     if (type === "partie" && !emetteur) erreurs.push("ligne " + n + " : émetteur requis pour une partie prenante");
                     if (type === "bateau" && photo && !EQUIPAGE[photo]) erreurs.push("ligne " + n + " : photo inconnue (" + photo + ")");
-                    if (type === "partie") photo = ""; // pas d'image pour les autres parties prenantes
+                    if (type === "partie") photo = "";
 
                     lignes.push({ delta: delta, groupe: groupe, type: type, emetteur: emetteur, photo: photo, message: message });
                 });
 
-                if (erreurs.length) { setStatut(statut, erreurs.slice(0, 3).join(" · ") + (erreurs.length > 3 ? " … (" + erreurs.length + " erreurs)" : ""), true); return; }
-
-                var remplacer = function () {
-                    var objet = {};
-                    lignes.forEach(function (l, i) { objet[String(i)] = l; });
-                    db.ref("exercice/programme").set(objet)
-                        .then(function () { setStatut(statut, "✓ " + lignes.length + " messages importés.", false); })
-                        .catch(function (e) { setStatut(statut, "Erreur : " + e.message, true); });
-                };
+                if (erreurs.length) {
+                    setStatut(statut, erreurs.slice(0, 3).join(" · ") + (erreurs.length > 3 ? " … (" + erreurs.length + " erreurs)" : ""), true);
+                    return;
+                }
                 if (etat.programme.length && !confirm("Remplacer le scénario actuel (" + etat.programme.length + " messages) ?")) {
                     setStatut(statut, "Import annulé.", false);
                     return;
                 }
-                remplacer();
+                var objet = {};
+                lignes.forEach(function (l, i) { objet[String(i)] = l; });
+                db.ref("exercice/programme").set(objet)
+                    .then(function () { setStatut(statut, "✓ " + lignes.length + " messages importés.", false); })
+                    .catch(function (e) { setStatut(statut, "Erreur : " + e.message, true); });
             },
             error: function (e) { setStatut(statut, "Lecture impossible : " + e.message, true); }
         });
@@ -457,11 +489,7 @@
 
     // ---------- Initialisation ----------
     function initialiser() {
-        creerOnglets();
-        remplirEquipage();
-        $("typeEmetteur").addEventListener("change", majTypeEmetteur);
-        majTypeEmetteur();
-        $("envoyer").addEventListener("click", envoyerImpro);
+        creerColonnes();
         $("btnDebut").addEventListener("click", demarrerExercice);
         $("btnReset").addEventListener("click", reinitialiserDepart);
         $("btnDusTous").addEventListener("click", envoyerTousLesDus);
@@ -469,7 +497,6 @@
             if (this.files && this.files[0]) importerCsv(this.files[0]);
             this.value = "";
         });
-        choisir(etat.courant);
         demarrerEcoutes();
         setInterval(rendreProgramme, 1000);
     }
