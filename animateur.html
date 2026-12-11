@@ -134,19 +134,33 @@
 
         .liens { margin-top: 12px; font-size: 12px; }
         .liens a { color: #38bdf8; margin-right: 14px; }
+
+        /* Bouton de lancement */
+        .go { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px; margin-bottom: 12px; border-radius: 12px; border: 2px solid #16a34a; background: rgba(22, 163, 74, 0.1); }
+        .go.lance { border-color: #facc15; background: rgba(250, 204, 21, 0.08); }
+        .gros-go { background: #16a34a; color: #ffffff; font-size: 18px; padding: 14px 26px; }
+        .gros-go:hover:not(:disabled) { background: #15803d; }
+        .go.lance .gros-go { background: #334155; color: #facc15; }
+        .go-etat { display: flex; flex-direction: column; gap: 2px; }
+        .go-etat strong { font-size: 15px; }
     </style>
 </head>
 <body>
     <h1>📨 Messagerie animateur</h1>
 
-    <!-- EXERCICE -->
-    <section class="panneau">
-        <h2>Exercice</h2>
-        <div class="ligne">
-            <button class="gros" id="btnDebut">▶ Exercice débute (message à tous)</button>
-            <button id="btnReset" style="display: none;">↺ Remettre le départ à zéro</button>
-            <span class="chrono" id="chrono">Exercice non démarré</span>
+    <!-- BOUTON DE LANCEMENT : indépendant de la carte -->
+    <section class="go" id="bandeauGo">
+        <button class="gros-go" id="btnDebut">▶ LANCER L'EXERCICE</button>
+        <div class="go-etat">
+            <strong id="etatGo">Exercice non lancé</strong>
+            <span class="chrono" id="chrono"></span>
         </div>
+        <button id="btnReset" style="display: none;">↺ Remettre à zéro</button>
+    </section>
+
+    <!-- SCÉNARIO -->
+    <section class="panneau">
+        <h2>Scénario</h2>
         <div class="ligne">
             <label for="csvFile" class="statut">Scénario (CSV) :</label>
             <input type="file" id="csvFile" accept=".csv,text/csv">

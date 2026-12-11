@@ -30,6 +30,7 @@
         reponses: {},    // par groupe : réponses des joueurs
         colonnes: {},    // par groupe : éléments DOM du fil
         debut: null,
+        charge: false,   // true dès que l'état Firebase a été lu une fois
         programme: [],   // { id, delta, groupe, type, emetteur, photo, message }
         envoyes: {}      // id -> timestamp d'envoi
     };
@@ -48,6 +49,13 @@
     function setStatut(el, texte, erreur) {
         el.textContent = texte;
         el.classList.toggle("erreur", !!erreur);
+    }
+
+    // Un refus de Firebase vient presque toujours des règles de la base non publiées
+    function msgErreur(e) {
+        var m = (e && e.message) || String(e);
+        if (/permission/i.test(m)) return "accès refusé par Firebase : les règles de firebase-rules.json ne sont pas publiées dans la console";
+        return m;
     }
     function lastSeenKey(cat) { return "animLastSeen_" + cat; }
     function lastSeen(cat) { return Number(localStorage.getItem(lastSeenKey(cat)) || 0); }
@@ -264,7 +272,7 @@
             return;
         }
         ORDRE.forEach(function (cat) {
-            var enErreur = function (e) { setStatut(etat.colonnes[cat].statut, "Lecture impossible : " + e.message, true); };
+            var enErreur = function (e) { setStatut(etat.colonnes[cat].statut, "Lecture impossible : " + msgErreur(e), true); };
             db.ref("messages/" + cat).limitToLast(100).on("value", function (s) {
                 etat.messages[cat] = lire(s);
                 afficherFil(cat);
@@ -274,7 +282,10 @@
                 afficherFil(cat);
             }, enErreur);
         });
-        var enErreurExo = function (e) { setStatut($("csvStatut"), "Lecture du scénario impossible : " + e.message, true); };
+        var enErreurExo = function (e) {
+            setStatut($("csvStatut"), "Lecture du scénario impossible : " + msgErreur(e), true);
+            $("etatGo").textContent = "État de l'exercice illisible : " + msgErreur(e);
+        };
         db.ref("exercice").on("value", function (s) {
             var v = s.val() || {};
             etat.debut = v.debut || null;
@@ -288,6 +299,7 @@
                     emetteur: l.emetteur || "", photo: l.photo || "", message: l.message || ""
                 });
             });
+            etat.charge = true;
             majBoutonDebut();
             rendreProgramme();
         }, enErreurExo);
@@ -309,21 +321,26 @@
                 r.texte.value = "";
                 setStatut(r.statut, "✓ Envoyé à " + heure(Date.now()), false);
             })
-            .catch(function (e) { setStatut(r.statut, "Envoi refusé : " + e.message, true); })
+            .catch(function (e) { setStatut(r.statut, "Envoi refusé : " + msgErreur(e), true); })
             .then(function () { r.envoyer.disabled = false; });
     }
 
     // ---------- Exercice : départ ----------
     function majBoutonDebut() {
         var b = $("btnDebut");
-        b.disabled = !!etat.debut;
-        b.textContent = etat.debut ? "✔ Exercice démarré à " + heure(etat.debut) : "▶ Exercice débute (message à tous)";
+        b.disabled = !etat.charge || !!etat.debut;
+        b.textContent = etat.debut ? "✔ Exercice lancé" : "▶ LANCER L'EXERCICE";
+        $("bandeauGo").classList.toggle("lance", !!etat.debut);
+        $("etatGo").textContent = etat.debut
+            ? "Exercice lancé à " + heure(etat.debut)
+            : (etat.charge ? "Exercice non lancé" : "Lecture de l'état en cours...");
         $("btnReset").style.display = etat.debut ? "inline-block" : "none";
     }
 
     function demarrerExercice() {
-        if (etat.debut) return;
+        if (etat.debut || !etat.charge) return;
         if (!confirm("Lancer l'exercice maintenant ? Le message « L'exercice débute » part dans les trois fils.")) return;
+        $("btnDebut").disabled = true; // évite un double lancement pendant l'écriture
         var statut = $("csvStatut");
         var t = Date.now();
         var emetteur = { type: "partie", nom: "Organisation de l'exercice" };
@@ -334,14 +351,14 @@
                 }));
             })
             .then(function () { setStatut(statut, "✓ Exercice lancé, message envoyé aux trois groupes.", false); })
-            .catch(function (e) { setStatut(statut, "Erreur : " + e.message, true); });
+            .catch(function (e) { setStatut(statut, "Erreur : " + msgErreur(e), true); majBoutonDebut(); });
     }
 
     function reinitialiserDepart() {
         if (!confirm("Remettre le départ à zéro ? Le suivi des envois sera effacé (les messages restent dans les fils).")) return;
         db.ref("exercice").update({ debut: null, envoyes: null })
             .then(function () { setStatut($("csvStatut"), "Départ réinitialisé.", false); })
-            .catch(function (e) { setStatut($("csvStatut"), "Erreur : " + e.message, true); });
+            .catch(function (e) { setStatut($("csvStatut"), "Erreur : " + msgErreur(e), true); });
     }
 
     // ---------- Programme : état, rendu, envoi ----------
@@ -359,7 +376,7 @@
         var corps = $("programmeCorps");
         var maintenant = Date.now();
         corps.innerHTML = "";
-        $("chrono").textContent = etat.debut ? "Temps écoulé : " + duree(maintenant - etat.debut) : "Exercice non démarré";
+        $("chrono").textContent = etat.debut ? "Temps écoulé : " + duree(maintenant - etat.debut) : "";
 
         if (etat.programme.length === 0) {
             var tr0 = document.createElement("tr");
@@ -419,7 +436,7 @@
         var t = Date.now();
         return envoyerMessage(ligne.groupe, ligne.message, emetteurLigne(ligne))
             .then(function () { return db.ref("exercice/envoyes/" + ligne.id).set(t); })
-            .catch(function (e) { setStatut($("csvStatut"), "Erreur d'envoi : " + e.message, true); });
+            .catch(function (e) { setStatut($("csvStatut"), "Erreur d'envoi : " + msgErreur(e), true); });
     }
 
     function envoyerTousLesDus() {
@@ -481,9 +498,9 @@
                 lignes.forEach(function (l, i) { objet[String(i)] = l; });
                 db.ref("exercice/programme").set(objet)
                     .then(function () { setStatut(statut, "✓ " + lignes.length + " messages importés.", false); })
-                    .catch(function (e) { setStatut(statut, "Erreur : " + e.message, true); });
+                    .catch(function (e) { setStatut(statut, "Erreur : " + msgErreur(e), true); });
             },
-            error: function (e) { setStatut(statut, "Lecture impossible : " + e.message, true); }
+            error: function (e) { setStatut(statut, "Lecture impossible : " + msgErreur(e), true); }
         });
     }
 
