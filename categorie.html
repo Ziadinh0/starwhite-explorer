@@ -161,7 +161,7 @@
             var liste = [];
             snapshot.forEach(function (child) {
                 var v = child.val();
-                if (v && v.texte) liste.push({ texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "", emetteur: v.emetteur || null });
+                if (v && v.texte) liste.push({ texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "", emetteur: v.emetteur || null, marque: v.marque || "" });
             });
             return liste;
         }
@@ -170,9 +170,9 @@
             var tout = [];
             messagesAnimateur.forEach(function (m) {
                 var em = m.emetteur || {};
-                tout.push({ type: "animateur", texte: m.texte, ts: m.ts, auteur: em.nom || "Animateur", photo: em.photo || "" });
+                tout.push({ type: "animateur", texte: m.texte, ts: m.ts, auteur: em.nom || "Animateur", photo: em.photo || "", marque: m.marque });
             });
-            reponsesGroupe.forEach(function (r) { tout.push({ type: "groupe", texte: r.texte, ts: r.ts, auteur: r.auteur || "Votre groupe" }); });
+            reponsesGroupe.forEach(function (r) { tout.push({ type: "groupe", texte: r.texte, ts: r.ts, auteur: r.auteur || "Votre groupe", marque: r.marque }); });
             tout.sort(function (a, b) { return a.ts - b.ts; });
 
             fil.innerHTML = "";
@@ -208,6 +208,16 @@
                 texte.textContent = m.texte;
 
                 bulle.appendChild(texte);
+
+                // Emoji ✅ posé par l'animation sur ce message
+                if (m.marque) {
+                    var mq = document.createElement("div");
+                    mq.className = "marque";
+                    mq.textContent = m.marque;
+                    mq.title = "Pris en compte par l'animation";
+                    mq.style.cssText = "font-size: 16px; margin-top: 4px;";
+                    bulle.appendChild(mq);
+                }
                 fil.appendChild(bulle);
             });
             fil.lastElementChild.scrollIntoView({ block: "end" });

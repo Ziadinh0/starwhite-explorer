@@ -235,6 +235,17 @@
                 rep.addEventListener("click", function () { repondre(cat, x.m); });
                 b.appendChild(rep);
             }
+            // Emoji de suivi (✅) : posé ou retiré sur le message lui-même
+            var pied = document.createElement("div");
+            pied.className = "bulle-pied";
+            var marquer = document.createElement("button");
+            marquer.className = "marquer" + (x.m.marque ? " on" : "");
+            marquer.textContent = "✅";
+            marquer.title = x.m.marque ? "Retirer la marque" : "Marquer ce message";
+            marquer.addEventListener("click", function () { basculerMarque(cat, x); });
+            pied.appendChild(marquer);
+            b.appendChild(pied);
+
             fil.appendChild(b);
         });
         fil.scrollTop = fil.scrollHeight;
@@ -245,6 +256,12 @@
         var vu = lastSeen(cat);
         var n = (etat.reponses[cat] || []).filter(function (x) { return x.ts > vu; }).length;
         etat.colonnes[cat].nb.textContent = n > 0 ? n + " nouvelle(s) réponse(s)" : "";
+    }
+
+    function basculerMarque(cat, x) {
+        var chemin = (x.moi ? "messages/" : "reponses/") + cat + "/" + x.m.key + "/marque";
+        db.ref(chemin).set(x.m.marque ? null : "✅")
+            .catch(function (e) { setStatut(etat.colonnes[cat].statut, "Marquage refusé : " + msgErreur(e), true); });
     }
 
     function repondre(cat, reponse) {
@@ -260,7 +277,7 @@
         var liste = [];
         snapshot.forEach(function (child) {
             var v = child.val();
-            if (v && v.texte) liste.push({ texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "", emetteur: v.emetteur || null });
+            if (v && v.texte) liste.push({ key: child.key, texte: v.texte, ts: v.ts || 0, auteur: v.auteur || "", emetteur: v.emetteur || null, marque: v.marque || "" });
         });
         liste.sort(function (a, b) { return a.ts - b.ts; });
         return liste;
