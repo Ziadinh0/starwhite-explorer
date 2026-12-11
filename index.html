@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Starwhite Explorer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        [hidden] { display: none !important; }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #e2e8f0; background: #0b1220; min-height: 100vh; }
+
+        header { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 18px 28px; z-index: 10; }
+        .marque { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #fff; }
+        .marque img { height: 34px; }
+        nav { display: flex; gap: 10px; flex-wrap: wrap; }
+        nav button { background: transparent; color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.5); padding: 9px 16px; border-radius: 999px; cursor: pointer; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+        nav button:hover { background: rgba(255, 255, 255, 0.12); }
+
+        .hero { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: radial-gradient(ellipse at top, #1e3a5f 0%, #0b1220 65%); }
+        .hero h1 { font-size: clamp(34px, 7vw, 72px); font-weight: 300; letter-spacing: 8px; color: #fff; }
+        .hero p { margin-top: 16px; font-size: clamp(14px, 2vw, 18px); color: #94a3b8; letter-spacing: 2px; }
+
+        /* Fenêtres */
+        .overlay { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+        .overlay.ouvert { display: flex; }
+        .fenetre { background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 16px; padding: 28px; width: min(460px, 100%); position: relative; }
+        .fenetre h2 { font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 6px; }
+        .sous { color: #94a3b8; font-size: 13px; margin-bottom: 18px; }
+        .fermer { position: absolute; top: 8px; right: 14px; background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; }
+
+        /* Croisières */
+        .croisiere { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px; margin-bottom: 10px; }
+        .croisiere strong { color: #fff; font-size: 15px; }
+        .badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); white-space: nowrap; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* Espace collaborateur */
+        .groupe { display: block; width: 100%; text-align: left; padding: 14px 16px; margin-bottom: 10px; border-radius: 12px; border: 2px solid var(--c); background: rgba(15, 23, 42, 0.6); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+        .groupe:hover { background: rgba(255, 255, 255, 0.06); }
+        .retour { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 13px; margin-bottom: 12px; }
+        input { width: 100%; padding: 10px 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.4); background: #020617; color: #e2e8f0; font-size: 14px; }
+        .bouton { width: 100%; padding: 11px; border: none; border-radius: 8px; background: #0ea5e9; color: #0b1220; font-weight: 700; cursor: pointer; font-size: 14px; }
+        .erreur { color: #f87171; font-size: 13px; min-height: 18px; margin-top: 4px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="marque"><img src="assets/images/navire.png" alt="">Starwhite Explorer</div>
+        <nav>
+            <button id="ouvrirCroisieres">Nos croisières</button>
+            <button id="ouvrirCollab">Espace collaborateur</button>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <h1>STARWHITE EXPLORER</h1>
+        <p>Bienvenue à bord.</p>
+    </section>
+
+    <!-- NOS CROISIÈRES -->
+    <div class="overlay" id="modalCroisieres">
+        <div class="fenetre">
+            <button class="fermer" data-fermer aria-label="Fermer">×</button>
+            <h2>Nos croisières</h2>
+            <p class="sous">Croisières proposées en cours</p>
+            <div class="croisiere"><strong>Riviera Palace</strong><span class="badge">En cours</span></div>
+            <div class="croisiere"><strong>Serenade over the Gulf of Oman</strong><span class="badge">En cours</span></div>
+        </div>
+    </div>
+
+    <!-- ESPACE COLLABORATEUR -->
+    <div class="overlay" id="modalCollab">
+        <div class="fenetre">
+            <button class="fermer" data-fermer aria-label="Fermer">×</button>
+
+            <div id="etape1">
+                <h2>Espace collaborateur</h2>
+                <p class="sous">Choisissez votre groupe</p>
+                <button class="groupe" style="--c: #f59e0b;" data-groupe="decision">🎯 Décision</button>
+                <button class="groupe" style="--c: #22c55e;" data-groupe="situation">📊 Situation / Anticipation</button>
+                <button class="groupe" style="--c: #a78bfa;" data-groupe="communication">💬 Communication</button>
+            </div>
+
+            <div id="etape2" hidden>
+                <button class="retour" id="retour">← Changer de groupe</button>
+                <h2 id="nomGroupe"></h2>
+                <p class="sous">Identifiants de votre groupe</p>
+                <input id="login" type="text" placeholder="Login" autocomplete="username">
+                <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password">
+                <button class="bouton" id="entrer">Entrer</button>
+                <div class="erreur" id="erreur"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            // Mêmes identifiants que Contact.html
+            var GROUPES = {
+                decision:      { label: "🎯 Décision",                 login: "decision",      mdp: "decision26" },
+                situation:     { label: "📊 Situation / Anticipation", login: "situation",     mdp: "situation26" },
+                communication: { label: "💬 Communication",            login: "communication", mdp: "communication26" }
+            };
+            var choisi = null;
+
+            function $(id) { return document.getElementById(id); }
+            function ouvrir(id) { $(id).classList.add("ouvert"); }
+            function fermerTout() {
+                document.querySelectorAll(".overlay").forEach(function (o) { o.classList.remove("ouvert"); });
+            }
+            function etape(n) {
+                $("etape1").hidden = n !== 1;
+                $("etape2").hidden = n !== 2;
+            }
+
+            $("ouvrirCroisieres").addEventListener("click", function () { ouvrir("modalCroisieres"); });
+            $("ouvrirCollab").addEventListener("click", function () { etape(1); ouvrir("modalCollab"); });
+
+            document.querySelectorAll("[data-fermer]").forEach(function (b) { b.addEventListener("click", fermerTout); });
+            document.querySelectorAll(".overlay").forEach(function (o) {
+                o.addEventListener("click", function (e) { if (e.target === o) fermerTout(); });
+            });
+            document.addEventListener("keydown", function (e) { if (e.key === "Escape") fermerTout(); });
+
+            document.querySelectorAll("[data-groupe]").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    choisi = this.getAttribute("data-groupe");
+                    $("nomGroupe").textContent = GROUPES[choisi].label;
+                    $("login").value = "";
+                    $("mdp").value = "";
+                    $("erreur").textContent = "";
+                    etape(2);
+                    $("login").focus();
+                });
+            });
+            $("retour").addEventListener("click", function () { etape(1); });
+
+            function entrer() {
+                if (!choisi) return;
+                var g = GROUPES[choisi];
+                var login = $("login").value.trim().toLowerCase();
+                var mdp = $("mdp").value;
+                if (login === g.login && mdp === g.mdp) {
+                    localStorage.setItem("groupeConnecte", choisi);
+                    window.location.href = "StarwhiteExplorer.html";
+                } else {
+                    $("erreur").textContent = "Login ou mot de passe incorrect.";
+                }
+            }
+            $("entrer").addEventListener("click", entrer);
+            ["login", "mdp"].forEach(function (id) {
+                $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") entrer(); });
+            });
+        })();
+    </script>
+</body>
+</html>
