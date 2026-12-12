@@ -1,100 +1,200 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Starwhite Explorer</title>
+    <title>StarWhite Explorer - StarWhite Cruises</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         [hidden] { display: none !important; }
 
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #e2e8f0; background: #0b1220; min-height: 100vh; }
+        :root { --or: #d9a441; --or-clair: #f5c76b; --fond: #0b1a33; --texte: #e8edf5; --gris: #a9b4c7; }
 
-        header { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 18px 28px; z-index: 10; }
-        .marque { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #fff; }
-        .marque img { height: 34px; }
+        body { font-family: Georgia, 'Times New Roman', serif; color: var(--texte); background: var(--fond); min-height: 100vh; }
+        .sans { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        /* En-tête */
+        header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 22px 36px; }
+        .logo { display: flex; align-items: center; gap: 14px; color: #fff; }
+        .logo svg { width: 46px; height: 46px; }
+        .logo .nom { font-size: 26px; letter-spacing: 6px; line-height: 1; }
+        .logo .sous { display: block; font-size: 12px; letter-spacing: 8px; color: var(--gris); margin-top: 6px; text-align: center; }
         nav { display: flex; gap: 10px; flex-wrap: wrap; }
-        nav button { background: transparent; color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.5); padding: 9px 16px; border-radius: 999px; cursor: pointer; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
-        nav button:hover { background: rgba(255, 255, 255, 0.12); }
+        nav button { font-family: 'Segoe UI', Tahoma, sans-serif; background: transparent; color: var(--texte); border: 1px solid var(--or); padding: 9px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; letter-spacing: 1px; }
+        nav button:hover { background: rgba(217, 164, 65, 0.15); }
+        nav button.principal { color: var(--or-clair); }
 
-        .hero { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: radial-gradient(ellipse at top, #1e3a5f 0%, #0b1220 65%); }
-        .hero h1 { font-size: clamp(34px, 7vw, 72px); font-weight: 300; letter-spacing: 8px; color: #fff; }
-        .hero p { margin-top: 16px; font-size: clamp(14px, 2vw, 18px); color: #94a3b8; letter-spacing: 2px; }
+        /* Accueil */
+        main { padding: 0 36px 36px; }
+        .hauts { display: grid; grid-template-columns: 1fr 1.1fr; gap: 30px; align-items: stretch; margin-bottom: 26px; }
+        .eyebrow { font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 13px; letter-spacing: 4px; color: var(--or); text-transform: uppercase; margin-top: 22px; }
+        h1 { font-size: clamp(40px, 5vw, 62px); font-weight: 400; color: #fff; margin-top: 12px; }
+        .accroche { font-size: clamp(22px, 2.6vw, 30px); font-style: italic; color: var(--or-clair); margin-top: 6px; }
+        .filet { width: 120px; height: 1px; background: var(--or); margin: 22px 0; }
+        .texte { font-size: 16px; line-height: 1.6; color: #cdd6e4; max-width: 560px; }
+
+        .visuel { position: relative; border-radius: 14px; overflow: hidden; min-height: 320px;
+                  background: linear-gradient(180deg, #f2c48d 0%, #d98a62 26%, #3f4f7a 55%, #0b1a33 80%); }
+        .visuel svg.navire { position: absolute; left: 4%; right: 4%; bottom: 14%; width: 92%; }
+
+        /* Bas de page */
+        .bas { display: grid; grid-template-columns: 1fr 1.1fr; gap: 30px; align-items: start; }
+        .titre-section { font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 13px; letter-spacing: 4px; color: var(--or); text-transform: uppercase; margin-bottom: 14px; }
+        .atouts { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; border-top: 1px solid rgba(217, 164, 65, 0.4); border-bottom: 1px solid rgba(217, 164, 65, 0.4); padding: 18px 0; margin-bottom: 26px; }
+        .atout { padding: 0 8px; font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 13px; color: #cdd6e4; line-height: 1.4; }
+        .atout + .atout { border-left: 1px solid rgba(217, 164, 65, 0.25); }
+        .atout .icone { font-size: 26px; margin-bottom: 8px; }
+        .itineraire { font-size: 17px; line-height: 1.7; color: #dfe6f1; }
+        .itineraire b { color: var(--or-clair); font-weight: 400; }
+        .cloture { font-size: 19px; font-style: italic; color: var(--or-clair); margin-top: 26px; }
+
+        .carte-cadre { border: 1px solid var(--or); border-radius: 14px; overflow: hidden; background: var(--fond); padding: 8px; }
+        #carte { width: 100%; height: 440px; border-radius: 8px; background: var(--fond); }
+        .ville { position: relative; width: 0; height: 0; }
+        .ville .pt { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--or-clair); border: 2px solid var(--fond); box-shadow: 0 0 0 3px rgba(245, 199, 107, 0.35); }
+        .ville .nom { position: absolute; left: 12px; top: -11px; white-space: nowrap; font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 13px; font-weight: 600; color: #fff; background: rgba(11, 26, 51, 0.8); padding: 2px 7px; border-radius: 4px; }
 
         /* Fenêtres */
         .overlay { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
         .overlay.ouvert { display: flex; }
-        .fenetre { background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 16px; padding: 28px; width: min(460px, 100%); position: relative; }
-        .fenetre h2 { font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 6px; }
-        .sous { color: #94a3b8; font-size: 13px; margin-bottom: 18px; }
-        .fermer { position: absolute; top: 8px; right: 14px; background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; }
-
-        /* Croisières */
-        .croisiere { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px; margin-bottom: 10px; }
-        .croisiere strong { color: #fff; font-size: 15px; }
+        .fenetre { background: #0f1f3d; border: 1px solid var(--or); border-radius: 14px; padding: 28px; width: min(460px, 100%); position: relative; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        .fenetre h2 { font-family: Georgia, serif; font-size: 22px; font-weight: 400; color: #fff; margin-bottom: 6px; }
+        .sous { color: var(--gris); font-size: 13px; margin-bottom: 18px; }
+        .fermer { position: absolute; top: 8px; right: 14px; background: none; border: none; color: var(--gris); font-size: 26px; cursor: pointer; }
+        .croisiere { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid rgba(217, 164, 65, 0.3); border-radius: 10px; margin-bottom: 10px; }
+        .croisiere strong { color: #fff; font-size: 15px; font-weight: 600; }
         .badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); white-space: nowrap; text-transform: uppercase; letter-spacing: 1px; }
-
-        /* Espace collaborateur */
-        .groupe { display: block; width: 100%; text-align: left; padding: 14px 16px; margin-bottom: 10px; border-radius: 12px; border: 2px solid var(--c); background: rgba(15, 23, 42, 0.6); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+        .groupe { display: block; width: 100%; text-align: left; padding: 14px 16px; margin-bottom: 10px; border-radius: 10px; border: 2px solid var(--c); background: rgba(11, 26, 51, 0.6); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
         .groupe:hover { background: rgba(255, 255, 255, 0.06); }
-        .retour { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 13px; margin-bottom: 12px; }
-        input { width: 100%; padding: 10px 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.4); background: #020617; color: #e2e8f0; font-size: 14px; }
-        .bouton { width: 100%; padding: 11px; border: none; border-radius: 8px; background: #0ea5e9; color: #0b1220; font-weight: 700; cursor: pointer; font-size: 14px; }
+        .retour { background: none; border: none; color: var(--gris); cursor: pointer; font-size: 13px; margin-bottom: 12px; }
+        input { width: 100%; padding: 10px 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(217, 164, 65, 0.4); background: #050d1c; color: var(--texte); font-size: 14px; }
+        .bouton { width: 100%; padding: 11px; border: none; border-radius: 8px; background: var(--or); color: var(--fond); font-weight: 700; cursor: pointer; font-size: 14px; }
         .erreur { color: #f87171; font-size: 13px; min-height: 18px; margin-top: 4px; }
+
+        @media (max-width: 900px) {
+            header, main { padding-left: 18px; padding-right: 18px; }
+            .hauts, .bas { grid-template-columns: 1fr; }
+            .atouts { grid-template-columns: repeat(2, 1fr); row-gap: 16px; }
+            .atout:nth-child(3) { border-left: none; }
+            #carte { height: 340px; }
+        }
     </style>
 </head>
 <body>
 
     <header>
-        <div class="marque"><img src="assets/images/navire.png" alt="">Starwhite Explorer</div>
-        <nav>
-            <button id="ouvrirCroisieres">Nos croisières</button>
-            <button id="ouvrirCollab">Espace collaborateur</button>
+        <div class="logo">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 0 L28 20 L48 24 L28 28 L24 48 L20 28 L0 24 L20 20 Z" fill="#d9a441"/></svg>
+            <div>
+                <span class="nom">STARWHITE</span>
+                <span class="sous">CRUISES</span>
+            </div>
+        </div>
+        <nav class="sans">
+            <button id="ouvrirCroisieres">Our cruises</button>
+            <button id="ouvrirCollab" class="principal">🔒 Crew Portal</button>
         </nav>
     </header>
 
-    <section class="hero">
-        <h1>STARWHITE EXPLORER</h1>
-        <p>Bienvenue à bord.</p>
-    </section>
+    <main>
+        <section class="hauts">
+            <div>
+                <div class="eyebrow sans">The ultimate Mediterranean journey</div>
+                <h1>StarWhite Explorer</h1>
+                <div class="accroche">A voyage beyond borders</div>
+                <div class="filet"></div>
+                <p class="texte">
+                    Embark on an extraordinary cruise aboard the StarWhite Explorer, a journey through the timeless
+                    beauty of the Mediterranean. From the imperial elegance of Venice to the sun-drenched shores of
+                    Dubrovnik, Syracuse, Alexandria and Athens, experience a unique blend of culture, history and
+                    breathtaking landscapes.
+                </p>
+            </div>
+
+            <div class="visuel" aria-label="Illustration du navire StarWhite Explorer">
+                <!-- Silhouette provisoire : remplacer par une photo du navire si vous en avez une -->
+                <svg class="navire" viewBox="0 0 640 200" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="coque" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#ffffff"/>
+                            <stop offset="1" stop-color="#cbd5e1"/>
+                        </linearGradient>
+                    </defs>
+                    <rect x="0" y="176" width="640" height="24" fill="#0b1a33" opacity="0.6"/>
+                    <rect x="90" y="100" width="470" height="28" rx="3" fill="#e2e8f0"/>
+                    <rect x="120" y="74" width="400" height="26" rx="3" fill="#f1f5f9"/>
+                    <rect x="160" y="50" width="320" height="24" rx="3" fill="#f8fafc"/>
+                    <rect x="300" y="30" width="60" height="20" rx="3" fill="#ffffff"/>
+                    <line x1="330" y1="30" x2="330" y2="8" stroke="#cbd5e1" stroke-width="3"/>
+                    <path d="M40 128 H600 L632 140 L580 180 H70 L40 150 Z" fill="url(#coque)"/>
+                    <rect x="70" y="160" width="510" height="5" fill="#d9a441"/>
+                    <g id="fenetres" fill="#fcd34d" opacity="0.9"/>
+                </svg>
+            </div>
+        </section>
+
+        <section class="bas">
+            <div>
+                <div class="atouts sans">
+                    <div class="atout"><div class="icone">💎</div>Ultra-luxury<br>experience</div>
+                    <div class="atout"><div class="icone">🏛️</div>Timeless<br>destinations</div>
+                    <div class="atout"><div class="icone">🍽️</div>Gourmet<br>cuisine</div>
+                    <div class="atout"><div class="icone">🪷</div>Wellness &amp;<br>relaxation</div>
+                </div>
+                <div class="titre-section sans">The itinerary</div>
+                <p class="itineraire">
+                    Your journey begins in <b>Venice</b>, before sailing to <b>Dubrovnik</b> and <b>Syracuse</b>,
+                    then on to <b>Alexandria</b>, rounding <b>Cyprus</b> to the east, and finally reaching <b>Athens</b>.
+                </p>
+                <p class="cloture">An unforgettable voyage. A world of discovery.</p>
+            </div>
+
+            <div class="carte-cadre">
+                <div id="carte" aria-label="Carte de l'itinéraire"></div>
+            </div>
+        </section>
+    </main>
 
     <!-- NOS CROISIÈRES -->
     <div class="overlay" id="modalCroisieres">
         <div class="fenetre">
             <button class="fermer" data-fermer aria-label="Fermer">×</button>
-            <h2>Nos croisières</h2>
-            <p class="sous">Croisières proposées en cours</p>
-            <div class="croisiere"><strong>Riviera Palace</strong><span class="badge">En cours</span></div>
-            <div class="croisiere"><strong>Serenade over the Gulf of Oman</strong><span class="badge">En cours</span></div>
+            <h2>Our cruises</h2>
+            <p class="sous">Cruises currently sailing</p>
+            <div class="croisiere"><strong>Riviera Palace</strong><span class="badge">In progress</span></div>
+            <div class="croisiere"><strong>Serenade over the Gulf of Oman</strong><span class="badge">In progress</span></div>
         </div>
     </div>
 
-    <!-- ESPACE COLLABORATEUR -->
+    <!-- CREW PORTAL -->
     <div class="overlay" id="modalCollab">
         <div class="fenetre">
             <button class="fermer" data-fermer aria-label="Fermer">×</button>
 
             <div id="etape1">
-                <h2>Espace collaborateur</h2>
-                <p class="sous">Choisissez votre groupe</p>
+                <h2>Crew Portal</h2>
+                <p class="sous">Choose your group</p>
                 <button class="groupe" style="--c: #f59e0b;" data-groupe="decision">🎯 Décision</button>
                 <button class="groupe" style="--c: #22c55e;" data-groupe="situation">📊 Situation / Anticipation</button>
                 <button class="groupe" style="--c: #a78bfa;" data-groupe="communication">💬 Communication</button>
             </div>
 
             <div id="etape2" hidden>
-                <button class="retour" id="retour">← Changer de groupe</button>
+                <button class="retour" id="retour">← Change group</button>
                 <h2 id="nomGroupe"></h2>
-                <p class="sous">Identifiants de votre groupe</p>
+                <p class="sous">Your group's login details</p>
                 <input id="login" type="text" placeholder="Login" autocomplete="username">
-                <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password">
-                <button class="bouton" id="entrer">Entrer</button>
+                <input id="mdp" type="password" placeholder="Password" autocomplete="current-password">
+                <button class="bouton" id="entrer">Enter</button>
                 <div class="erreur" id="erreur"></div>
             </div>
         </div>
     </div>
 
     <script>
+        // Fenêtres et connexion des groupes
         (function () {
             // Mêmes identifiants que Contact.html
             var GROUPES = {
@@ -145,13 +245,86 @@
                     localStorage.setItem("groupeConnecte", choisi);
                     window.location.href = "StarwhiteExplorer.html";
                 } else {
-                    $("erreur").textContent = "Login ou mot de passe incorrect.";
+                    $("erreur").textContent = "Incorrect login or password.";
                 }
             }
             $("entrer").addEventListener("click", entrer);
             ["login", "mdp"].forEach(function (id) {
                 $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") entrer(); });
             });
+        })();
+
+        // Hublots de la silhouette du navire
+        (function () {
+            var g = document.getElementById("fenetres");
+            var ponts = [{ x: 90, y: 100, w: 470 }, { x: 120, y: 74, w: 400 }, { x: 160, y: 50, w: 320 }];
+            ponts.forEach(function (p) {
+                for (var x = p.x + 14; x < p.x + p.w - 14; x += 16) {
+                    var r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    r.setAttribute("x", x);
+                    r.setAttribute("y", p.y + 9);
+                    r.setAttribute("width", 9);
+                    r.setAttribute("height", 9);
+                    r.setAttribute("rx", 1);
+                    g.appendChild(r);
+                }
+            });
+        })();
+
+        // Carte de l'itinéraire : coordonnées réelles des villes
+        (function () {
+            if (typeof L === "undefined") return;
+
+            var escales = [
+                { nom: "Venice",     pos: [45.4408, 12.3155] },
+                { nom: "Dubrovnik",  pos: [42.6507, 18.0944] },
+                { nom: "Syracuse",   pos: [37.0755, 15.2866] },
+                { nom: "Alexandria", pos: [31.2001, 29.9187] },
+                { nom: "Athens",     pos: [37.9838, 23.7275] }
+            ];
+
+            // Tracé en mer entre les escales (points de passage, pas des escales)
+            var trace = [
+                escales[0].pos,
+                [43.20, 14.90],
+                escales[1].pos,
+                [40.40, 18.90],
+                [39.20, 18.20],
+                [38.30, 17.40],
+                [37.30, 16.30],
+                escales[2].pos,
+                [35.80, 18.50],
+                [33.40, 25.00],
+                escales[3].pos,
+                [34.60, 35.20],   // à l'est de Chypre
+                [34.30, 27.50],
+                [36.20, 24.20],
+                escales[4].pos
+            ];
+
+            var carte = L.map("carte", {
+                zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+                touchZoom: false, boxZoom: false, keyboard: false
+            });
+            L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+                subdomains: "abcd", maxZoom: 8,
+                attribution: "&copy; OpenStreetMap &copy; CARTO"
+            }).addTo(carte);
+
+            var ligne = L.polyline(trace, { color: "#f5c76b", weight: 3, opacity: 0.95 }).addTo(carte);
+            carte.fitBounds(ligne.getBounds(), { padding: [30, 30] });
+
+            escales.forEach(function (v) {
+                L.marker(v.pos, {
+                    icon: L.divIcon({
+                        className: "",
+                        html: '<div class="ville"><span class="pt"></span><span class="nom">' + v.nom + "</span></div>",
+                        iconSize: null
+                    })
+                }).addTo(carte);
+            });
+
+            setTimeout(function () { carte.invalidateSize(); carte.fitBounds(ligne.getBounds(), { padding: [30, 30] }); }, 300);
         })();
     </script>
 </body>
