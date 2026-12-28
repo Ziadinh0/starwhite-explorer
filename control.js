@@ -524,11 +524,15 @@ function clearGroupMessages() {
         status.textContent = "Firebase indisponible.";
         return;
     }
-    if (!confirm("Effacer tous les messages du groupe " + GROUPES_LABELS[cat] + " ?")) {
+    if (!confirm("Effacer tous les messages du groupe " + GROUPES_LABELS[cat] + ", envois de l'animation ET réponses des joueurs ?")) {
         return;
     }
-    db.ref("messages/" + cat).remove()
-        .then(function () { status.textContent = "Messages du groupe " + GROUPES_LABELS[cat] + " effacés."; })
+    // Les deux chemins sont effacés ensemble : messages (animation) et reponses (joueurs)
+    var effacement = {};
+    effacement["messages/" + cat] = null;
+    effacement["reponses/" + cat] = null;
+    db.ref().update(effacement)
+        .then(function () { status.textContent = "Tous les messages du groupe " + GROUPES_LABELS[cat] + " effacés (animation et joueurs)."; })
         .catch(function (e) { status.textContent = "Erreur : " + e.message; });
 }
 
